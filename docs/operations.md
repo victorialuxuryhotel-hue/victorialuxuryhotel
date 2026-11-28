@@ -83,6 +83,7 @@ npx wrangler d1 time-travel info victoria-hotel-db   # note the bookmark
 npx wrangler d1 migrations apply victoria-hotel-db --remote
 npx opennextjs-cloudflare upload                # note the Version ID
 npx wrangler versions deploy <version>@100% --yes
+npx wrangler triggers deploy                    # routes, custom domains and crons: versions deploy never applies them
 node scripts/smoke.mjs https://victorialuxuryhotel.com live
 ```
 `.open-next/` holds whichever build ran last: rebuild before deploying to a different environment.

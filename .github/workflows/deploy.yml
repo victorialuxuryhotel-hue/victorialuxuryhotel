@@ -134,6 +134,11 @@ jobs:
       - name: Deploy
         run: pnpm exec wrangler versions deploy "${{ steps.upload.outputs.version }}@100%" --yes
 
+      # `versions upload` / `versions deploy` never apply routes, custom domains or cron triggers from
+      # wrangler.jsonc; without this, a new domain (e.g. app.victorialuxuryhotel.com) is never created.
+      - name: Apply routes, domains and cron triggers
+        run: pnpm exec wrangler triggers deploy
+
       - name: Smoke test
         run: node scripts/smoke.mjs "${{ vars.SITE_URL }}" live
 

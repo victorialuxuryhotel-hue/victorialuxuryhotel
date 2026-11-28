@@ -675,3 +675,43 @@ These are deliberately **not final** in the app:
 - Ctrl L: the design (D1) shows it on *Lock screen* in the account menu, not on booking search. On a shared station
   Ctrl L now locks the screen (keeps the person signed in) and the menu shows "Ctrl L ·" on keyboard computers; with
   a personal sign-in Ctrl L is left to the browser, as there is no lock screen there.
+
+## Release 2026-11-28 (3): gaps, staff app address, staff screen gaps — staging done, live pending
+
+- **Staging:** 0034 applied (12:58 UTC), version `b0e22a24-7bd8-4e65-b1d6-4c00c632e0c6` (15:27 UTC). Smoke test passed
+  (re-checked 21:50 UTC).
+- **Live, half done by the GitHub *Production* job:** 0034 applied to the live database at 15:29 UTC, version
+  `25a2e83d-51ab-4d51-b1fa-1f2e458df54d` uploaded at 15:30 UTC but **never deployed**. Live still runs `557ce088`, which
+  works on the migrated database (0034 only adds optional columns). Smoke test on live passed at 21:50 UTC.
+- **Why it stopped:** `app.victorialuxuryhotel.com` doesn't exist yet. `wrangler versions upload` / `versions deploy`
+  (what the pipeline uses) never apply route or custom-domain changes; that needs `wrangler triggers deploy`.
+  Deploying the new version without the domain would send staff from `/app` and `/login` to an address that doesn't
+  answer.
+- **Decision (28 Nov, 22:50 Akure):** finish live mid-morning on 29 Nov, when someone can set the stations up again.
+
+### Steps for the morning (live)
+
+```
+# 1. Create the app address on the current Worker (old code; on that address it just shows the guest site)
+npx wrangler triggers deploy
+# 2. Wait for DNS and the certificate
+curl -s https://app.victorialuxuryhotel.com/api/health          # until {"ok":true}
+# 3. Open https://app.victorialuxuryhotel.com/login in a browser and sign in. If Clerk refuses the address,
+#    add it in Clerk → Domains / allowed origins, then try again.
+# 4. Build from main with .env.production.local and upload a fresh version (25a2e83d may not match main)
+pnpm cf:build                                                    # must say "No secrets in the build output"
+npx opennextjs-cloudflare upload                                 # note the Version ID
+npx wrangler versions deploy <version>@100% --yes
+# 5. Checks
+node scripts/smoke.mjs https://victorialuxuryhotel.com live
+node scripts/smoke.mjs https://app.victorialuxuryhotel.com live
+curl -sI https://victorialuxuryhotel.com/app | grep -i location  # 308 to app.victorialuxuryhotel.com/app
+# 6. Set every counter and desk station up again on the new address
+```
+
+- No database step: 0034 is already applied (restore point for it is in the GitHub run summary of 28 Nov, 15:29 UTC).
+- **Rollback:** `npx wrangler versions deploy 557ce088-7910-4b61-bae4-0a2e7b202bd1@100% --yes`. The app address can
+  stay; the old code ignores it.
+- **Pipeline fixed:** the *Production* job now runs `wrangler triggers deploy` after `versions deploy`, so domain and
+  cron changes in `wrangler.jsonc` reach the live Worker. Staging didn't need it: `opennextjs-cloudflare deploy` is a
+  full deploy and applies them.
