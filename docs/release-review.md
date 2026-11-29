@@ -676,7 +676,7 @@ These are deliberately **not final** in the app:
   Ctrl L now locks the screen (keeps the person signed in) and the menu shows "Ctrl L ·" on keyboard computers; with
   a personal sign-in Ctrl L is left to the browser, as there is no lock screen there.
 
-## Release 2026-11-28 (3): gaps, staff app address, staff screen gaps — staging done, live pending
+## Release 2026-11-28 (3): gaps, staff app address, staff screen gaps
 
 - **Staging:** 0034 applied (12:58 UTC), version `b0e22a24-7bd8-4e65-b1d6-4c00c632e0c6` (15:27 UTC). Smoke test passed
   (re-checked 21:50 UTC).
@@ -715,3 +715,20 @@ curl -sI https://victorialuxuryhotel.com/app | grep -i location  # 308 to app.vi
 - **Pipeline fixed:** the *Production* job now runs `wrangler triggers deploy` after `versions deploy`, so domain and
   cron changes in `wrangler.jsonc` reach the live Worker. Staging didn't need it: `opennextjs-cloudflare deploy` is a
   full deploy and applies them.
+
+### Live record (29 Nov 2026, 06:36–07:00 UTC)
+
+- `wrangler triggers deploy` on the live Worker (still `557ce088`): `app.victorialuxuryhotel.com` created as a custom
+  domain, alongside the apex, www and the 10-minute schedule. `/api/health` answered on it straight away.
+- Clerk: the sign-in page on the app address uses the `pk_live` key, and Clerk's frontend API
+  (`clerk.victorialuxuryhotel.com`) accepts requests from the app address (an unknown origin is refused).
+- Built from `fa2fa59` (same code as `main` `5459f37`): "No secrets in the build output". New live
+  `cd0dee29-00ff-468a-8818-ec2fa55d45d9`, previous `557ce088-7910-4b61-bae4-0a2e7b202bd1`. The stray upload
+  `25a2e83d` from the GitHub run was not used. No database step (0034 was already applied).
+- Checks: the smoke test passes on the app address, apart from `/`, which sends staff on to `/app` by design.
+  On victorialuxuryhotel.com, `/api/health` and every guest page answer 200, and `/app`, `/login`, `/station`
+  answer 308 to the app address with the path and query kept. The main domain was checked with curl against
+  Cloudflare's resolver, because this Mac's own DNS failed to look up the apex (public DNS was fine).
+- **Rollback:** `npx wrangler versions deploy 557ce088-7910-4b61-bae4-0a2e7b202bd1@100% --yes`.
+- **Still to do:** sign in once at app.victorialuxuryhotel.com, and set every counter and desk station up again
+  there.

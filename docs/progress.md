@@ -6,11 +6,9 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 
 ## Where it stands
 
-- **Live since 26 Nov 2026** at victorialuxuryhotel.com. Live runs release 2026-11-28 (2): step 2 and every
-  screen in the new design (Worker `557ce088`, migrations up to 0034).
-- **On staging, going live on 29 Nov:** release 2026-11-28 (3). It covers migration 0034 (already applied to the
-  live database), the till dropdowns, company bills paid by link, the staff app on `app.victorialuxuryhotel.com`,
-  and the staff screen gaps (Reports, Bookings, Guests, Ctrl L). The steps are in release-review.md.
+- **Live since 26 Nov 2026** at victorialuxuryhotel.com; the staff app is at app.victorialuxuryhotel.com. Live runs
+  release 2026-11-28 (3), deployed 29 Nov (Worker `cd0dee29`, migrations up to 0034): every screen in the new
+  design, step 2, the till dropdowns, company bills paid by link, and the staff screen gaps.
 - **Tests (29 Nov):** 157 unit and 317 database tests pass. Browser: 12 suites, about 300 checks, last fixed on
   28 Nov.
 
@@ -39,7 +37,7 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 
 ## Next
 
-- Finish release 2026-11-28 (3) on live, then set the stations up again on `app.victorialuxuryhotel.com`.
+- Set every counter and desk station up again on `app.victorialuxuryhotel.com`.
 - Delete the old Clerk secret key (it was exposed) and remove the two leftover secrets named after old keys.
 - Turn on two-step sign-in: authenticator apps in Clerk, then `TWO_STEP_ENFORCED=1`.
 - Step 3: Paystack refunds.
