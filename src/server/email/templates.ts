@@ -55,7 +55,10 @@ function layout(opts: { preheader: string; heading: string; intro: string; featu
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${IVORY};padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:592px;background:#ffffff;border-radius:14px">
 <tr><td style="padding:28px 28px 8px">
-  <div style="font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-weight:600;font-size:28px;line-height:1.1;color:${WORDMARK}">Victoria Luxury</div>
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="padding-right:12px;vertical-align:middle"><img src="${esc(opts.siteUrl)}/brand/logo-mark.png" width="40" height="46" alt="" style="display:block;border:0;width:40px;height:auto"></td>
+    <td style="vertical-align:middle;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-weight:600;font-size:28px;line-height:1.1;color:${WORDMARK}">Victoria Luxury</td>
+  </tr></table>
   <h1 style="margin:14px 0 0;font-family:Inter,Helvetica,Arial,sans-serif;font-weight:700;font-size:22px;line-height:1.25;color:${INK}">${esc(opts.heading)}</h1>
   <p style="margin:10px 0 0;font-size:15px;line-height:1.6;color:${MUTED}">${esc(opts.intro)}</p>
   ${details}

@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand/logo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,8 +36,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <article data-print="" className="a4-bill rounded-xl border border-hairline bg-white p-10 text-[14px] text-ink-900 print:rounded-none print:border-0 print:p-0">
         <header className="flex items-start justify-between gap-6 border-b border-hairline pb-5">
           <div>
-            <p className="font-brand text-3xl text-navy-950">Victoria Luxury</p>
-            <p className="mt-1 text-xs text-ink-600">{hotel.address.line1}, {hotel.address.city} · {hotel.phoneDisplay}</p>
+            <div className="flex items-center gap-3">
+              <Logo decorative className="w-12" />
+              <div>
+                <p className="font-brand text-3xl text-navy-950">Victoria Luxury</p>
+                <p className="mt-1 text-xs text-ink-600">{hotel.address.line1}, {hotel.address.city} · {hotel.phoneDisplay}</p>
+              </div>
+            </div>
           </div>
           <div className="text-right">
             <p className="text-lg font-bold">Bill to pay before arrival</p>

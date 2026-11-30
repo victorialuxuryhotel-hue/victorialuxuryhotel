@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/brand/logo";
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -61,9 +62,12 @@ function NavLinks({ onNavigate, base, allowed }: { onNavigate?: () => void; base
 /** The wordmark (design D1): "Victoria Luxury" in the serif, MANAGEMENT in gold under it. */
 function Brand({ base }: { base: string }) {
   return (
-    <Link href={base} className="block px-6 leading-none">
-      <span className="block font-brand text-[22px] text-white">Victoria Luxury</span>
-      <span className="mt-1 block text-[11px] font-semibold tracking-[0.16em] text-gold-400">MANAGEMENT</span>
+    <Link href={base} className="flex items-center gap-2.5 px-6 leading-none">
+      <Logo onDark decorative className="w-9" />
+      <span>
+        <span className="block font-brand text-[22px] text-white">Victoria Luxury</span>
+        <span className="mt-1 block text-[11px] font-semibold tracking-[0.16em] text-gold-400">MANAGEMENT</span>
+      </span>
     </Link>
   );
 }

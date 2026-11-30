@@ -34,6 +34,7 @@ export default function LoginPage(props: PageProps<"/login">) {
           <Suspense fallback={null}><LoginPhoto /></Suspense>
           <div aria-hidden className="absolute inset-0 bg-[rgba(1,18,72,.55)]" />
           <div className="absolute bottom-14 left-14">
+            <Logo onDark decorative className="mb-4 w-16" />
             <p className="font-brand text-[44px] text-white">Victoria Luxury</p>
             <p className="mt-1 text-xs font-semibold tracking-[0.2em] text-[#f4d88c]">MANAGEMENT</p>
           </div>

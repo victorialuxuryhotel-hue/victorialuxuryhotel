@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand/logo";
 import { hotel } from "@/config/hotel";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { vatIncluded } from "@/lib/vat";
@@ -33,6 +34,7 @@ export function PosReceipt({ r, className, printable = true }: { r: PosReceiptDa
   return (
     <article data-print={printable ? "" : undefined} className={cn("pos-receipt mx-auto w-full max-w-[20rem] rounded-xl border border-hairline bg-white p-5 text-[13px] leading-snug text-ink-900 tabular-nums print:max-w-none print:border-0 print:p-0", className)}>
       <header className="border-b border-dashed border-ink-400 pb-3 text-center">
+        <Logo decorative className="mx-auto mb-1 w-10" />
         <p className="font-brand text-lg tracking-[0.15em] uppercase">Victoria Luxury</p>
         <p className="text-xs">{r.outlet === "bar" ? "Bar" : "Restaurant"} · {hotel.address.line1.split(",").at(-1)?.trim() || hotel.address.line1}, {hotel.address.city}</p>
         {r.copy ? <p className="mt-1 text-sm font-bold tracking-[0.3em]">COPY</p> : null}

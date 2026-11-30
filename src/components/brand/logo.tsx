@@ -4,13 +4,18 @@ import { cn } from "@/lib/utils/cn";
 import fullLogo from "../../../public/brand/logo-full.png";
 import mark from "../../../public/brand/logo-mark.png";
 
-export function Logo({ variant = "mark", className, priority }: { variant?: "full" | "mark"; className?: string; priority?: boolean }) {
-  return (
+/**
+ * The hotel logo. `className` sets the width. On navy or photo backgrounds pass `onDark`: the mark then sits on a
+ * small white tile, because its blue swash disappears against the navy.
+ */
+export function Logo({ variant = "mark", className, priority, onDark, decorative }: { variant?: "full" | "mark"; className?: string; priority?: boolean; onDark?: boolean; decorative?: boolean }) {
+  const img = (
     <Image
       src={variant === "full" ? fullLogo : mark}
-      alt={hotel.name}
-      className={cn("h-auto", className)}
+      alt={decorative ? "" : hotel.name}
+      className={cn("h-auto", onDark ? "w-full" : className)}
       priority={priority}
     />
   );
+  return onDark ? <span className={cn("inline-flex shrink-0 rounded-lg bg-white p-1", className)}>{img}</span> : img;
 }
