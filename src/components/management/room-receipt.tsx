@@ -15,13 +15,8 @@ export function RoomReceipt({ payment, stay, lines, vatRateBp, taxId, copy }: { 
     <article className="mx-auto max-w-[794px] rounded-xl border border-hairline bg-white p-12 text-[14px] text-ink-900 tabular-nums print:rounded-none print:border-0 print:p-0">
       <header className="flex items-start justify-between gap-6 border-b border-hairline pb-5">
         <div>
-          <div className="flex items-center gap-3">
-            <Logo decorative className="w-12" />
-            <div>
-              <p className="font-brand text-3xl text-navy-950">Victoria Luxury</p>
-              <p className="mt-1 text-xs text-ink-600">{hotel.address.line1}, {hotel.address.city} · {hotel.phoneDisplay}</p>
-            </div>
-          </div>
+          <Logo className="w-24" />
+          <p className="mt-2 text-xs text-ink-600">{hotel.address.line1}, {hotel.address.city} · {hotel.phoneDisplay}</p>
         </div>
         <div className="text-right">
           <p className="text-xl font-bold">Receipt{copy ? " · COPY" : ""}</p>

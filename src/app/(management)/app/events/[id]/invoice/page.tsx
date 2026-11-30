@@ -41,9 +41,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <article className="mx-auto max-w-2xl rounded-card border border-hairline bg-ivory-50 p-5 sm:p-12 print:border-0 print:p-0">
         <header className="flex flex-col-reverse gap-4 border-b border-hairline pb-6 sm:flex-row sm:items-start sm:justify-between sm:pb-8">
           <div className="flex items-center gap-3">
-            <Logo className="w-10 shrink-0 sm:w-12" />
+            <Logo className="w-20 shrink-0 sm:w-24" />
             <div>
-              <p className="font-display text-xl text-navy-950 sm:text-2xl">{hotel.name}</p>
               <p className="text-xs text-ink-500">{hotel.address.line1}, {hotel.address.city}</p>
               <p className="text-xs text-ink-500">{hotel.phoneDisplay} · {hotel.email}</p>
             </div>

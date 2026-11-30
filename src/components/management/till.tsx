@@ -760,10 +760,7 @@ function TillBar({ bar, attendant, outlet, locked, onOutlet }: { bar: NonNullabl
   const link = "inline-flex h-9 items-center rounded-lg border border-white/35 px-3 text-sm whitespace-nowrap text-white hover:bg-white/10 pointer-coarse:h-11";
   return (
     <header className="-mx-4 -mt-6 mb-4 flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 bg-[#0b1f5c] px-5 py-2 lg:-mx-8 print:hidden">
-      <span className="flex items-center gap-2 font-brand text-[22px] text-white">
-        <Logo onDark decorative className="w-8" />
-        Victoria
-      </span>
+      <Logo onDark className="w-[44px] rounded-md p-0.5" />
       <div role="group" aria-label="Counter" className="flex rounded-lg bg-white/10 p-[3px]">
         {(Object.keys(OUTLETS) as Outlet[]).map((o) => (
           <button

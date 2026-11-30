@@ -25,10 +25,7 @@ async function Content() {
   return (
     <div className="mx-auto w-full max-w-[430px] space-y-4 px-4 py-5">
       <header>
-        <p className="flex items-center gap-2 font-brand text-2xl text-navy-950">
-          <Logo decorative className="w-8" />
-          Victoria Luxury
-        </p>
+        <Logo className="mb-2 w-20" />
         <p className="text-sm text-ink-500">{formatDate(s.today, { weekday: true, year: false })} · updated {updated}</p>
       </header>
       <div className="grid grid-cols-2 gap-3">

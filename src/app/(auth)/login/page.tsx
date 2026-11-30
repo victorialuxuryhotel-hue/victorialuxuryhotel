@@ -34,14 +34,13 @@ export default function LoginPage(props: PageProps<"/login">) {
           <Suspense fallback={null}><LoginPhoto /></Suspense>
           <div aria-hidden className="absolute inset-0 bg-[rgba(1,18,72,.55)]" />
           <div className="absolute bottom-14 left-14">
-            <Logo onDark decorative className="mb-4 w-16" />
-            <p className="font-brand text-[44px] text-white">Victoria Luxury</p>
-            <p className="mt-1 text-xs font-semibold tracking-[0.2em] text-[#f4d88c]">MANAGEMENT</p>
+            <Logo onDark className="w-40 rounded-2xl p-3" />
+            <p className="mt-3 text-xs font-semibold tracking-[0.2em] text-[#f4d88c]">MANAGEMENT</p>
           </div>
         </div>
         <div className="flex w-full flex-col justify-center bg-white px-6 py-12 sm:px-16 lg:w-[520px]">
           <div className="mx-auto w-full max-w-sm space-y-[18px] lg:mx-0">
-            <Logo className="w-14 lg:hidden" />
+            <Logo className="w-24 lg:hidden" />
             <h1 className="text-[28px] font-bold text-ink-900">Sign in</h1>
             <p className="text-[15px] text-ink-600">For managers, and to set up a counter or desk computer.</p>
             <Suspense fallback={<div className="h-56" />}>

@@ -29,10 +29,7 @@ export function SiteFooter() {
     <footer className="mt-auto bg-[#0b1f5c] text-white">
       <div className="mx-auto grid max-w-360 gap-8 px-4 py-6 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-16 lg:py-12">
         <div>
-          <p className="flex items-center gap-3 font-brand text-[28px] leading-tight text-white">
-            <Logo onDark decorative className="w-10" />
-            Victoria Luxury
-          </p>
+          <Logo onDark className="w-28 rounded-xl p-2" />
           <a href={hotel.mapsUrl} className="mt-2 block max-w-80 text-sm text-[#d3d9ee] hover:text-white">
             <span className="lg:hidden">{hotel.address.line1}, {hotel.address.city}</span>
             <span className="hidden lg:inline">{address}</span>

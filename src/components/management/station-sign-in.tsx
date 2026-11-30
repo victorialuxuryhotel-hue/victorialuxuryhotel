@@ -116,10 +116,8 @@ export function StationSignIn({ stationName, roster, onSignedIn }: { stationName
   return (
     <div className="flex min-h-full w-full flex-col items-center justify-center gap-10 bg-navy-950 p-6 tabular-nums lg:flex-row lg:gap-14">
       <div className="flex w-full max-w-[460px] flex-col gap-4">
-        <p className="flex items-center gap-3 font-brand text-[30px] text-white">
-          <Logo onDark decorative className="w-11" />
-          {stationName}
-        </p>
+        <Logo onDark className="w-24 rounded-xl p-2" />
+        <p className="font-brand text-[30px] text-white">{stationName}</p>
         <p className="text-[15px] text-[#cfd6f0]">Locked. Tap your name to start.</p>
         {roster.length ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

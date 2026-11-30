@@ -19,7 +19,7 @@ describe("guest emails (6f / 6g)", () => {
     expect(e.text).toContain("Booking reference: VL-7KQ3PM (Show this at the front desk)");
     expect(e.text).toContain("Get directions: https://maps.app.goo.gl/");
     expect(e.html.toLowerCase()).not.toContain("photo id");
-    expect(e.html).toContain(`<img src="${site}/brand/logo-mark.png"`);
+    expect(e.html).toContain(`<img src="${site}/brand/logo-full.png"`);
     if (process.env.EMAIL_OUT) writeFileSync(`${process.env.EMAIL_OUT}/email-6f-confirmed.html`, e.html);
   });
 

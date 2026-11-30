@@ -22,11 +22,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-hairline bg-white">
       <div className="mx-auto flex h-16 max-w-360 items-center gap-10 px-4 lg:h-19 lg:px-16">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 leading-none" aria-label={`${hotel.name}, home`}>
-          <Logo className="w-8 lg:w-10" priority decorative />
-          <span>
-            <span className="block font-brand text-[22px] leading-none text-[#0b1f5c] lg:text-[26px]">Victoria Luxury</span>
-            <span className="mt-0.5 hidden text-[10px] font-semibold tracking-[0.2em] whitespace-nowrap text-gold-500 lg:block">SUITES AND APARTMENT · AKURE</span>
-          </span>
+          <Logo className="w-[52px] lg:w-[62px]" priority decorative />
         </Link>
         <Suspense fallback={<NavLinks items={publicNav} static />}>
           <NavLinks items={publicNav} />

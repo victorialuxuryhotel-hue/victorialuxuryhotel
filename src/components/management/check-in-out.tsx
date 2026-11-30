@@ -80,10 +80,7 @@ function PrintableCard({ s, card }: { s: CheckOutSummary; card: Card }) {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div data-print="" className="registration-card hidden p-8 text-[12px] text-black print:block">
-      <p className="flex items-center gap-2 font-brand text-2xl">
-        <Logo decorative className="w-9" />
-        {hotel.name}
-      </p>
+      <Logo className="mb-1 w-20" />
       <p className="mb-4 text-xs">{hotel.address.line1}, {hotel.address.city} · {hotel.phone}</p>
       <h1 className="mb-3 text-base font-bold">Guest registration card · {s.reference}</h1>
       <table className="w-full border-collapse">
