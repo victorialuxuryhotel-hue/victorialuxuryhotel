@@ -732,3 +732,23 @@ curl -sI https://victorialuxuryhotel.com/app | grep -i location  # 308 to app.vi
 - **Rollback:** `npx wrangler versions deploy 557ce088-7910-4b61-bae4-0a2e7b202bd1@100% --yes`.
 - **Still to do:** sign in once at app.victorialuxuryhotel.com, and set every counter and desk station up again
   there.
+
+## Release 2026-11-30: the hotel logo
+
+- The full logo (`public/brand/logo-full.png`: the V with "Victoria Luxury · Hotel and Apartment") replaces the typed
+  "Victoria Luxury" everywhere: website header and footer, staff sidebar (MANAGEMENT under it), till bar, sign-in,
+  station, invite and two-step screens, owner's view, guest emails, desk receipts and bills, the A4 room receipt,
+  company bill, hall invoice, 80 mm bar receipt and registration card. On navy it sits on a white tile. The website
+  header's "SUITES AND APARTMENT · AKURE" line is gone (the logo says "Hotel and Apartment").
+- Emails load `<site>/brand/logo-full.png` with "Victoria Luxury" as alt text, so the name still shows with images off.
+- Code `cf14842` (on top of `36eae66`, the V mark only; its upload `2c3167f2` was never deployed). No migrations.
+- Built by hand ("No secrets in the build output"). Previous live `cd0dee29-00ff-468a-8818-ec2fa55d45d9`, new live
+  `e3d09146-013d-4ab3-ba38-6451d60c3697` (30 Nov, about 17:35 Akure).
+- Checks: smoke test on app.victorialuxuryhotel.com passes (bar `/`, which sends staff to `/app` by design); guest
+  pages and `/api/health` 200 on victorialuxuryhotel.com; `/app` 308 to the app address; the logo loads through the
+  image optimiser on both addresses. Header, footer, sidebar, till, sign-in, A4 receipt and the confirmation email
+  checked on screen locally; the bar receipt, company bill, hall invoice, registration card and station screen were
+  not printed or viewed.
+- **Rollback:** `npx wrangler versions deploy cd0dee29-00ff-468a-8818-ec2fa55d45d9@100% --yes`.
+- In the website header (52–62 px) and the till bar (44 px) the logo's lettering is very small; the V mark alone
+  (`<Logo variant="mark" />`) is the fallback if that reads badly on the real screens.
