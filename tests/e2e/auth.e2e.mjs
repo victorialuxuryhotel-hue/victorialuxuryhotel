@@ -64,8 +64,10 @@ const groups = async (p) => (await navLabels(p)).join(",");
   const bookings = await text(p);
   check("finance can read bookings but not create one", bookings.includes("Bookings") && !bookings.includes("You don't have access") && !bookings.includes("New booking"));
   await go(p, "/app/payments");
-  const t = await text(p);
-  check("finance payments page has no record or correct buttons", !/Take payment|Correct|Refund/.test(t), t.slice(0, 200));
+  // Buttons and links only: the page itself says "Refunds due" and labels corrections, which finance may read.
+  const actions = await p.$$eval("button, a", (els) => els.map((e) => e.innerText.trim()).filter(Boolean));
+  const forbidden = actions.filter((a) => /^(Take payment|Record a payment|Correct this payment|Refund)\b(?!s)/.test(a));
+  check("finance payments page has no record or correct buttons", forbidden.length === 0, forbidden.join(", "));
   await ctx.close(); }
 
 { const { ctx, p, acc } = await as("general_manager");
