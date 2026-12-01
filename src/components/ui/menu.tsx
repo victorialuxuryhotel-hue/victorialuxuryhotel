@@ -167,9 +167,4 @@ export function MenuSeparator() {
   return <div role="separator" className="my-1.5 h-px bg-hairline" />;
 }
 
-/** For items that render their own control (a form button such as Lock or Sign out): closes the menu after a click. */
-export function useMenuClose() {
-  return useContext(MenuContext).close;
-}
-
 export const menuItemClass = item;

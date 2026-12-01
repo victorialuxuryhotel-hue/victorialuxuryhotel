@@ -284,11 +284,6 @@ export async function setStaffPin(db: Db, actor: Actor, staffId: string, pin: st
   ]);
 }
 
-/** Lockouts and refused approvals in the last day, for the owner's and GM's "Anything wrong?". */
-export async function recentLockouts(db: Db, hours = 24): Promise<{ id: number; action: string; summary: string; created_at: string }[]> {
-  return all(db, "SELECT id, action, summary, created_at FROM activity_log WHERE action IN ('staff.pin_locked', 'staff.approval_refused', 'station.revoked') AND created_at > ? ORDER BY created_at DESC", minutesAgo(hours * 60));
-}
-
 /** Voids refused because of 3 wrong PINs under this manager's name, before their current session: they're told at sign-in. */
 export async function refusedApprovals(db: Db, staffId: string, sessionStartedAt: string): Promise<{ summary: string; created_at: string }[]> {
   return all(

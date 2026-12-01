@@ -58,18 +58,6 @@ export const onSite: Array<{ slot: "pool" | "lounge" | "restaurant" | "club"; ti
   { slot: "club", title: "Club", text: "Indoor and outdoor lounge for the evening.", alt: "The club" },
 ];
 
-/** The home page's "Comfort, care and everything on site" tiles (design G1). */
-export const homeTiles: Array<{ name: string; text: string }> = [
-  { name: "24/7 power", text: "Uninterrupted, day and night" },
-  { name: "Free Wi-Fi", text: "Every room" },
-  { name: "Parking", text: "On site" },
-  { name: "Airport shuttle", text: "Ask the front desk" },
-  { name: "Spa", text: "Heated room, body scrub" },
-  { name: "Conference room", text: "Meetings and trainings" },
-  { name: "Laundry", text: "Short and long stays" },
-  { name: "Club", text: "Indoor and outdoor lounge" },
-];
-
 export const facilities: Array<{ name: string; text: string; icon: LucideIcon }> = [
   { name: "Restaurant", text: "Dining on site for breakfast, lunch and dinner.", icon: UtensilsCrossed },
   { name: "Lounge & bar", text: "Drinks and conversation in a relaxed lounge.", icon: Wine },

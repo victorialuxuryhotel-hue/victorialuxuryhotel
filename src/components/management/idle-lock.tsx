@@ -163,11 +163,3 @@ function ClerkSignedInStrip({ name, roleLabel }: { name: string; roleLabel: stri
   );
 }
 
-/** "Lock" in the account menu on a station. */
-export function LockButton({ className }: { className?: string }) {
-  return (
-    <button type="button" onClick={requestLock} className={className}>
-      <Lock className="size-4" aria-hidden /> Lock
-    </button>
-  );
-}

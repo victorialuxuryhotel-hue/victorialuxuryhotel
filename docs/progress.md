@@ -17,7 +17,7 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 | Phase | Status | Verification |
 | --- | --- | --- |
 | 1 Foundation | Done | typecheck, lint, production build |
-| 2 Design system and all screens | Done, new design (R1) everywhere | Staff screens R101–R305 and the guest site G1–G11 / M1–M14 are built to the designs; screenshots in `docs/screens` |
+| 2 Design system and all screens | Done, new design (R1) everywhere | Staff screens R101–R305 and the guest site G1–G11 / M1–M14 are built to the designs; `node --env-file=.env.local scripts/screens.mjs` makes screenshots (not committed) |
 | 3 Database and domain model | Done | Migrations 0001–0034; invariants I3–I13 enforced in the database (`docs/rules-and-edge-cases.md`); mutation-checked |
 | 4 Authentication, roles, access | Done | Clerk sign-in for managers; name and PIN on registered stations (S1–S3); idle lock and Ctrl L; 7 roles, each seeing only what it acts on; two-step sign-in built but **not enforced yet** |
 | 5 Rooms | Done | Room board by floor, readiness, out of order, room types and rates, room size |
@@ -32,7 +32,7 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 | 14 Restaurant and bar | Done | Till on bar and restaurant stations, void with a manager's PIN, orders and receipts, blind daily closing and Closings review, menu, stock and deliveries, sales reports |
 | 15 Hall bookings | Done | Bookings, payments, confirmed only when paid in full |
 | 16 Future departments doc | Not started | |
-| 17 QA | Ongoing | See tests above and `docs/qa-2026-11-25.md` |
+| 17 QA | Ongoing | See tests above; what each release checked is in `docs/release-review.md` |
 | 18 Deployment | Live | GitHub deploy: staging, then live after approval, with a restore point and automatic rollback (`docs/operations.md`) |
 
 ## Next
@@ -52,7 +52,6 @@ tests fail). What went live and when is recorded in [release-review.md](release-
   leave test records behind. Run `pnpm db:fresh` (and restart `pnpm dev` to
   clear its page cache) to get back to the clean demo data. A separate test
   database would remove this.
-- The `/preview` staff screens are out of date with the real app. Don't use them for training screenshots.
 
 ## Waiting on the hotel
 

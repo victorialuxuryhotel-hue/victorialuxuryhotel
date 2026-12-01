@@ -57,3 +57,6 @@ backups/
 
 # Local agent working copies and settings
 .claude/
+
+# Screenshots and print PDFs made by scripts/screens.mjs and scripts/print-pdfs.mjs
+docs/screens/

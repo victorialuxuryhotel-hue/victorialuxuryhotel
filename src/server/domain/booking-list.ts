@@ -22,10 +22,6 @@ const TAB_WHERE: Record<ReservationTab, string> = {
 /** Newest first for the lists that look back; soonest first for the ones that look ahead. */
 export const tabNewestFirst = (tab: ReservationTab) => tab === "all" || tab === "past" || tab === "cancelled";
 
-export function isReservationTab(v: string | undefined): v is ReservationTab {
-  return v !== undefined && v in TAB_WHERE;
-}
-
 /**
  * The status filter from the address: several statuses, comma-separated ("confirmed,checked_in") or repeated.
  * Anything that isn't a booking status is dropped; the result is in the usual status order, without repeats.

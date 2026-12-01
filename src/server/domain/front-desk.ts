@@ -6,7 +6,7 @@ import { formatNaira } from "@/lib/format";
 import { addDays, hotelToday, hotelDateOf, nightsBetween, tonight } from "@/lib/hotel-date";
 import { localDigits } from "@/lib/phone";
 import { dbErrorToken } from "../db-errors";
-import { activity, all, assertVersion, first, retryOnStale, uuid, writeBatch, type Actor, type Db, type Stmt } from "../db";
+import { activity, assertVersion, first, retryOnStale, uuid, writeBatch, type Actor, type Db, type Stmt } from "../db";
 import { freeUnits } from "./inventory";
 import { checkDetails, duplicateError, duplicateWarning, type Method } from "./payment-details";
 import { checkInReservation, dueOf, generateReference, loadReservation, netPaid, type ReservationRow } from "./reservations";
@@ -323,14 +323,6 @@ export async function requestRefund(
     activity(db, "refund.requested", "reservation", v.reservationId, `Refund of ${naira(v.amountKobo)} requested (${v.method === "cash" ? "cash" : "transfer"}): ${reason}`, { refund_id: id }),
   ]);
   return id;
-}
-
-export async function openRefundRequests(db: Db, reservationId: string) {
-  return all<{ id: string; amount_kobo: number; method: string; reason: string; requested_at: string }>(
-    db,
-    "SELECT id, amount_kobo, method, reason, requested_at FROM refund_requests WHERE reservation_id = ? AND decided_at IS NULL ORDER BY requested_at",
-    reservationId,
-  );
 }
 
 export type CheckOutSummary = {

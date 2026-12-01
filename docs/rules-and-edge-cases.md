@@ -1,6 +1,6 @@
 # Rules and edge cases — the operating contract of the system
 
-**Status:** draft 1, 25 Nov 2026. Owner: Tobi. Read with `docs/fix-brief-2026-11-25.md` and `docs/ux-brief-2026-11-25.md`.
+**Status:** draft 1, 25 Nov 2026. Owner: Tobi. The briefs it was written with (25 Nov) are built and removed; see git history.
 
 This is the source of truth for how the system behaves. Every rule here is enforced in the **database or the domain layer**, never only on a screen, and every rule and edge case has a test. When a screen and this document disagree, this document wins; when this document and the hotel's real practice disagree, ask Tobi and update this document first.
 

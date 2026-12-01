@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
 
-const PRIVATE = ["/app", "/login", "/auth", "/account", "/api", "/preview", "/book/details", "/book/review", "/book/confirmation", "/book/receipt", "/book/return"];
+const PRIVATE = ["/app", "/login", "/auth", "/account", "/api", "/book/details", "/book/review", "/book/confirmation", "/book/receipt", "/book/return"];
 const AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Bingbot"];
 
 /** Only the hotel's own domain is indexed; staging and any other address ask search engines to stay out. */
