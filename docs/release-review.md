@@ -752,3 +752,19 @@ curl -sI https://victorialuxuryhotel.com/app | grep -i location  # 308 to app.vi
 - **Rollback:** `npx wrangler versions deploy cd0dee29-00ff-468a-8818-ec2fa55d45d9@100% --yes`.
 - In the website header (52–62 px) and the till bar (44 px) the logo's lettering is very small; the V mark alone
   (`<Logo variant="mark" />`) is the fallback if that reads badly on the real screens.
+
+## Paystack live (1 Dec 2026)
+
+- The hotel's Paystack account is approved. The live secret key was set on the live Worker with
+  `wrangler secret put PAYSTACK_SECRET_KEY` (09:16 UTC); Cloudflare rolled out version
+  `28e6bf16-eac5-4a08-9be7-8b0cde43d531` (same code as `e3d09146`, new secret). Staging keeps its test key.
+- With an `sk_live_` key the app always calls the real Paystack API (`PAYSTACK_BASE_URL` is ignored).
+- Checks after the change: `/api/health`, `/` and `/book` 200; smoke test passes on the app address; the webhook
+  refuses an unsigned request (401).
+- **Exposed keys, still open:** two Worker secrets are *named* after keys: `sk_live_C6Ej…` (a live Paystack secret
+  key) and `re_Z496…` (a Resend API key). Names aren't hidden, so both keys count as exposed. To do: roll the Paystack
+  live key and set the new one (`wrangler secret put PAYSTACK_SECRET_KEY --env=""`); roll the Resend key the same way;
+  then `wrangler secret delete "<name>" --env=""` for both. If `sk_live_C6Ej…` is the key set today, payments keep
+  working only until it's rolled, so set the new key straight after rolling.
+- **Still to confirm:** the live webhook URL in Paystack (`https://victorialuxuryhotel.com/api/webhooks/paystack`),
+  and one small real payment end to end (Paystack dashboard, booking paid, receipt, email), refunded in the dashboard.

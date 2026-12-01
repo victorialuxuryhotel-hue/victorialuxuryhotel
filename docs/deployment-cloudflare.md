@@ -32,7 +32,7 @@ Cloudflare account: `victorialuxuryhotel@gmail.com`. Domain registrar: Namecheap
 | Test accounts, one per role (Clerk development instance) | Done: usernames `owner`, `manager`, `frontdesk` (emails `…+clerk_test@victorialuxuryhotel.com`, Clerk test addresses: code `424242`, no inbox needed); passwords in git-ignored `.test-accounts.local`. Replace with real staff on Clerk production |
 | First owner account | To do: needs the owner's name and email |
 | Resend sending from `bookings@victorialuxuryhotel.com` | To do once Resend shows the domain verified |
-| Paystack keys | To do: test keys first, live keys only with the hotel's approval |
+| Paystack keys | Done: the hotel's account approved; live key on the live Worker since 1 Dec 2026, test key on staging |
 | Clerk production instance (removes the "Development mode" badge) | To do once the domain is live |
 | Email for @victorialuxuryhotel.com | Cloudflare Email Routing → hotel Gmail (owner@, manager@, frontdesk@, bookings@) until Google Workspace replaces it; keep a single SPF record |
 

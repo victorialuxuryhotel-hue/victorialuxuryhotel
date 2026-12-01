@@ -22,7 +22,7 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 | 4 Authentication, roles, access | Done | Clerk sign-in for managers; name and PIN on registered stations (S1–S3); idle lock and Ctrl L; 7 roles, each seeing only what it acts on; two-step sign-in built but **not enforced yet** |
 | 5 Rooms | Done | Room board by floor, readiness, out of order, room types and rates, room size |
 | 6 Reservation engine | Done | Availability (one shared definition of "free"), holds, concurrency, assignment, upgrades, overstays hold their room, business day to 06:00; mutation-checked |
-| 7 Payments | Done (Paystack test mode) | Desk payments with part payments, transfer and POS details, Payments to confirm, payment links and the `/pay` page, company bills, receipts. **Refunds are paid by transfer**: Paystack refunds are step 3 |
+| 7 Payments | Done (Paystack live since 1 Dec) | Desk payments with part payments, transfer and POS details, Payments to confirm, payment links and the `/pay` page, company bills, receipts. **Refunds are paid by transfer**: Paystack refunds are step 3 |
 | 8 Guests and bookings | Done | Tabs including Past and Cancelled, a filter that takes several statuses, side panel, guest sort, global search (Ctrl K) |
 | 9 Front desk | Done | Today, calendar, walk-in, check-in with a registration card, check-out; browser-tested end to end |
 | 10 Dashboard and reports | Done | Dashboard with *Anything wrong?*; owner's phone view; reports with This week, Pick dates, average rate and RevPAR |
@@ -38,7 +38,10 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 ## Next
 
 - Set every counter and desk station up again on `app.victorialuxuryhotel.com`.
-- Delete the old Clerk secret key (it was exposed) and remove the two leftover secrets named after old keys.
+- **Urgent:** the two leftover Worker secrets named after keys expose a live Paystack key (`sk_live_C6Ej…`) and a
+  Resend key (`re_Z496…`) in their names. Roll both keys and delete those two secrets (release-review.md, 1 Dec).
+- Delete the old Clerk secret key (it was exposed).
+- One small real card payment end to end on live, then refund it in the Paystack dashboard.
 - Turn on two-step sign-in: authenticator apps in Clerk, then `TWO_STEP_ENFORCED=1`.
 - Step 3: Paystack refunds.
 - One-time setup still open in `docs/operations.md` section 9 (uptime monitor, heartbeat, alerts, backups).
@@ -54,4 +57,4 @@ tests fail). What went live and when is recorded in [release-review.md](release-
 ## Waiting on the hotel
 
 Wording of the cancellation and no-show policy (release-review.md section 7), the original logo file, and approval
-of the live Paystack key.
+of how refunds are handled (Paystack refunds are step 3).
