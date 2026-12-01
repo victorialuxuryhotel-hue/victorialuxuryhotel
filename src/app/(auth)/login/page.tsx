@@ -42,11 +42,10 @@ export default function LoginPage(props: PageProps<"/login">) {
           <div className="mx-auto w-full max-w-sm space-y-[18px] lg:mx-0">
             <Logo className="w-24 lg:hidden" />
             <h1 className="text-[28px] font-bold text-ink-900">Sign in</h1>
-            <p className="text-[15px] text-ink-600">For managers, and to set up a counter or desk computer.</p>
+            <p className="text-[15px] text-ink-600">Staff: sign in with the account for your role.</p>
             <Suspense fallback={<div className="h-56" />}>
               <FormWithNext searchParams={props.searchParams} />
             </Suspense>
-            <p className="pt-2 text-center text-[13px] text-ink-600">Staff on a shared counter: tap your name on the counter screen and use your PIN.</p>
             <p className="text-center">
               <Link href="/" className="inline-flex items-center gap-2 text-sm text-ink-500 hover:text-navy-800">
                 <ArrowLeft className="size-4" aria-hidden /> Back to the website
