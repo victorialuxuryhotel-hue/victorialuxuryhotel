@@ -1,12 +1,9 @@
-import { Logo } from "@/components/brand/logo";
-import { Suspense } from "react";
 import Link from "next/link";
+import { MapPin, MessageCircle, Phone } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
 import { buttonStyles } from "@/components/ui/button";
 import { hotel } from "@/config/hotel";
-import { MyBookingLink } from "./account-menu";
-import { GuestMenu } from "./guest-menu";
 import { MobileNav } from "./mobile-nav";
-import { NavLinks } from "./nav-links";
 
 export const publicNav = [
   { href: "/rooms", label: "Rooms" },
@@ -16,29 +13,50 @@ export const publicNav = [
   { href: "/contact", label: "Contact" },
 ] as const;
 
-/** Design G1/M1: the wordmark, the pages, My booking (or the signed-in guest's menu, D4) and Book now. */
+/**
+ * Guest header: a slim navy strip (address, phone, WhatsApp, My bookings) that scrolls away, then the sticky ivory
+ * bar with the full logo, the pages and Book now.
+ */
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-white">
-      <div className="mx-auto flex h-16 max-w-360 items-center gap-10 px-4 lg:h-19 lg:px-16">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 leading-none" aria-label={`${hotel.name}, home`}>
-          <Logo className="w-[52px] lg:w-[62px]" priority decorative />
-        </Link>
-        <Suspense fallback={<NavLinks items={publicNav} static />}>
-          <NavLinks items={publicNav} />
-        </Suspense>
-        <span className="flex-1" />
-        <div className="hidden items-center gap-6 lg:flex">
-          <Suspense fallback={<MyBookingLink />}>
-            <GuestMenu />
-          </Suspense>
-          <Link href="/book" className={buttonStyles()}>Book now</Link>
-        </div>
-        <div className="flex items-center gap-2 lg:hidden">
-          <Link href="/book" className={buttonStyles({ size: "sm", className: "h-10" })}>Book</Link>
-          <MobileNav items={publicNav} />
+    <>
+      <div className="hidden bg-navy-950 text-[13px] text-ivory-200/85 sm:block">
+        <div className="mx-auto flex h-9 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
+          <a href={hotel.mapsUrl} className="flex items-center gap-2 hover:text-gold-300">
+            <MapPin className="size-3.5 text-gold-400" aria-hidden />
+            {hotel.address.line1}, {hotel.address.city}
+          </a>
+          <div className="flex items-center gap-5">
+            <a href={`tel:${hotel.phone}`} className="flex items-center gap-1.5 hover:text-gold-300">
+              <Phone className="size-3.5 text-gold-400" aria-hidden /> {hotel.phoneDisplay}
+            </a>
+            <a href={`https://wa.me/${hotel.whatsapp}`} className="flex items-center gap-1.5 hover:text-gold-300">
+              <MessageCircle className="size-3.5 text-gold-400" aria-hidden /> WhatsApp
+            </a>
+            <Link href="/account" className="hover:text-gold-300">My bookings</Link>
+          </div>
         </div>
       </div>
-    </header>
+      <header className="sticky top-0 z-40 border-b border-hairline bg-ivory-50/95 backdrop-blur supports-backdrop-filter:bg-ivory-50/85">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6">
+          <Link href="/" className="shrink-0" aria-label={`${hotel.name}, home`}>
+            <Logo className="w-[46px] sm:w-[62px]" priority decorative />
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-8 text-[15px] font-medium text-ink-700 md:flex">
+            {publicNav.map((item) => (
+              <Link key={item.href} href={item.href} className="relative py-2 transition-colors hover:text-navy-800 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-gold-500 after:transition-transform hover:after:scale-x-100">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-2">
+            <Link href="/book" className={buttonStyles({ variant: "accent", size: "md", className: "px-5" })}>
+              Book now
+            </Link>
+            <MobileNav items={publicNav} />
+          </div>
+        </div>
+      </header>
+    </>
   );
 }

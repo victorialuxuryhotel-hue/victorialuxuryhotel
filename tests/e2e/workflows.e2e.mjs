@@ -1,7 +1,8 @@
 import { as, check, checkInWithCard, checkOutWithKey, choose, clickText, fill, finish, go, one, recordDeskPayment, run, session, setValue, text, until, val, waitForText } from "./lib.mjs";
 
 const plus = async (n) => val(`SELECT date('now', '+1 hour', '+${n} days')`);
-const ROOM_CHOICE = 'ul[aria-label="Room types"] button[aria-pressed], ul[aria-label^="Fits"] button[aria-pressed]';
+// Each available room has its own Select link to the details step (v3 booking steps).
+const ROOM_CHOICE = 'a[href^="/book/details?"]';
 const waitPath = (p, re) => p.waitForFunction((src) => new RegExp(src).test(location.pathname), { timeout: 30000 }, re.source);
 
 {
@@ -11,11 +12,9 @@ const waitPath = (p, re) => p.waitForFunction((src) => new RegExp(src).test(loca
   const t = await text(p);
   check("guest sees live room options with totals", /₦/.test(t) && (await p.$(ROOM_CHOICE)) !== null, t.slice(0, 300));
   check("no room counts are shown to guests", !/rooms? left|\d+ available|only \d/i.test(t));
-  // Choose a room, then Continue (G4/M2).
-  await p.click(ROOM_CHOICE);
-  await clickText(p, 'a[href^="/book/details?"]', "Continue");
+  await clickText(p, ROOM_CHOICE, "Select");
   await p.waitForSelector("#name", { timeout: 30000 });
-  check("choosing a room and Continue opens the details step", p.url().includes("/book/details"));
+  check("selecting a room opens the details step", p.url().includes("/book/details"));
   await fill(p, "#name", "Online Guest");
   await fill(p, "#email", `online-${Date.now()}@example.com`);
   await fill(p, "#phone", "not a phone");

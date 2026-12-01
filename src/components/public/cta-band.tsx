@@ -18,7 +18,7 @@ export function CtaBand({ title = "Your stay at Victoria begins here" }: { title
           <p className="mt-2 text-navy-900/80">Book online in minutes, or speak to our front desk.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href="/book" className={buttonStyles({ size: "lg", className: "border-navy-950 text-navy-950 hover:bg-navy-950/12" })}>
+          <Link href="/book" className={buttonStyles({ size: "lg", className: "guest:bg-navy-950 guest:text-white guest:hover:bg-navy-900" })}>
             Book your stay
           </Link>
           <a href={`tel:${hotel.phone}`} className={buttonStyles({ variant: "secondary", size: "lg", className: "border-navy-950/35 text-navy-950 hover:bg-ivory-50/30" })}>

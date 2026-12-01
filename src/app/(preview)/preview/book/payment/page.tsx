@@ -1,6 +1,5 @@
 import { Lock } from "lucide-react";
-import { StayAside, Steps, stayDates } from "@/components/booking/booking-ui";
-import { formatNaira } from "@/lib/format";
+import { BookingSummary, Steps } from "@/components/booking/booking-ui";
 import { Container } from "@/components/public/section";
 import { Button } from "@/components/ui/button";
 import { chosen, search } from "../_search";
@@ -24,7 +23,7 @@ export default function Page() {
           </p>
           <Button size="lg" className="mt-6 w-full sm:w-auto"><Lock className="size-4" aria-hidden /> Pay securely with Paystack</Button>
         </div>
-        <StayAside rows={[["Dates", stayDates(search.checkIn, search.checkOut)], ["Guests", String(search.guests)], [chosen.name, formatNaira(chosen.totalKobo)]]} totalKobo={chosen.totalKobo} />
+        <BookingSummary option={chosen} search={search} />
       </div>
     </Container>
   );

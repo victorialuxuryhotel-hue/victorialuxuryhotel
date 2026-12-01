@@ -38,7 +38,7 @@ async function Pay({ params }: { params: Promise<{ code: string }> }) {
     <div className="mx-auto max-w-md">
       <p className="text-sm text-ink-500">Sent by the front desk · {v.reference}</p>
       <h1 className="mt-1 font-display text-[2rem] leading-tight text-navy-950">Pay for your stay{v.firstName ? `, ${v.firstName}` : ""}</h1>
-      <dl className="mt-5 divide-y divide-hairline rounded-xl border border-hairline bg-white px-4 text-[15px]">
+      <dl className="mt-5 divide-y divide-hairline rounded-card border border-hairline bg-white px-4 text-[15px]">
         <div className={row}><dt className="text-ink-500">Room</dt><dd className="text-right">{v.category} · {v.guests} {v.guests === 1 ? "adult" : "adults"}</dd></div>
         <div className={row}><dt className="text-ink-500">Arrive</dt><dd>{formatDate(v.checkIn, { weekday: true, year: false })}</dd></div>
         <div className={row}><dt className="text-ink-500">Leave</dt><dd>{formatDate(v.checkOut, { weekday: true, year: false })} · {v.nights} night{v.nights === 1 ? "" : "s"}</dd></div>
@@ -80,7 +80,7 @@ function BillPay({ code, v }: { code: string; v: BillLinkView }) {
     <div className="mx-auto max-w-md">
       <p className="text-sm text-ink-500">Company bill {v.number}</p>
       <h1 className="mt-1 font-display text-[2rem] leading-tight text-navy-950">Pay for {v.company}</h1>
-      <dl className="mt-5 divide-y divide-hairline rounded-xl border border-hairline bg-white px-4 text-[15px]">
+      <dl className="mt-5 divide-y divide-hairline rounded-card border border-hairline bg-white px-4 text-[15px]">
         <div className={row}><dt className="text-ink-500">Bookings</dt><dd className="text-right">{v.references.join(", ")}</dd></div>
         <div className={row}><dt className="text-ink-500">Valid until</dt><dd>{formatDate(v.validUntil, { weekday: true, year: false })}</dd></div>
         <div className={`${row} font-semibold`}><dt>To pay</dt><dd className="tabular-nums">{formatNaira(v.amountKobo)}</dd></div>

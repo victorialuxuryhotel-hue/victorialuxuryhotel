@@ -31,7 +31,12 @@ async function GalleryPageContent() {
 
   return (
     <>
-      <PageHero eyebrow="Gallery" title="A glimpse of your stay" intro="Rooms, pool, spa and dining at Victoria Luxury Hotel and Apartment." />
+      <PageHero
+        eyebrow="Gallery"
+        title="A glimpse of your stay"
+        intro="Rooms, pool, spa and dining at Victoria Luxury Hotel and Apartment."
+        photo={site.slots.hero ? { image: site.slots.hero.image, alt: site.slots.hero.alt } : undefined}
+      />
       <Section>
         <div className="space-y-16">
           {sections.map(({ group, photos }) => (

@@ -51,7 +51,7 @@ async function payAt(p, button) {
   const expected = await val("SELECT total_amount_kobo FROM reservations WHERE reference = ?", ref);
   check("guest is shown the database-calculated amount", (await text(p)).includes(`₦${(expected / 100).toLocaleString("en-NG")}`));
   const payRef = await payAt(p, "pay-success");
-  await waitForText(p, /Paid · confirmed/);
+  await waitForText(p, /You're booked/);
   check("successful payment shows the confirmation page", true);
   check("reservation confirmed", (await resStatus(ref)) === "confirmed");
   const receipt = await val("SELECT receipt_number FROM payments WHERE provider_reference = ?", payRef);
@@ -80,7 +80,7 @@ async function payAt(p, button) {
 {
   const { ctx, p, ref } = await bookAndReview();
   const failedRef = await payAt(p, "pay-failed");
-  await waitForText(p, /card wasn.t charged/);
+  await waitForText(p, /Payment didn.t go through/);
   check("declined card shows a retry page", true);
   check(
     "failed attempt recorded, booking still held",
@@ -88,7 +88,7 @@ async function payAt(p, button) {
   );
   await clickText(p, "a", "Try paying again");
   const okRef = await payAt(p, "pay-success");
-  await waitForText(p, /Paid · confirmed/);
+  await waitForText(p, /You're booked/);
   check("retry uses a new reference and confirms", okRef !== failedRef && (await resStatus(ref)) === "confirmed");
   await ctx.close();
 }
@@ -96,7 +96,7 @@ async function payAt(p, button) {
 {
   const { ctx, p, ref } = await bookAndReview();
   const abRef = await payAt(p, "pay-cancel");
-  await waitForText(p, /card wasn.t charged/);
+  await waitForText(p, /Payment didn.t go through/);
   check(
     "abandoned checkout is recorded and the guest can retry",
     (await val("SELECT status FROM payments WHERE provider_reference = ?", abRef)) === "abandoned" && (await resStatus(ref)) === "pending_payment",
@@ -108,7 +108,7 @@ async function payAt(p, button) {
   await fetch(`${MOCK}/__control/next-webhook?mode=skip`, { method: "POST" });
   const { ctx, p, ref, email } = await bookAndReview();
   await payAt(p, "pay-success");
-  await waitForText(p, /Paid · confirmed/);
+  await waitForText(p, /You're booked/);
   check("no webhook: return page verifies server-side and confirms", (await resStatus(ref)) === "confirmed");
   await waitForEmails(email, /Booking confirmed/);
   await sleep(500);

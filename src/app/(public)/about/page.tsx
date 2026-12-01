@@ -30,6 +30,7 @@ async function AboutPageContent() {
         eyebrow="About us"
         title="A standard that will be hard to beat"
         intro="Victoria Luxury Hotel and Apartment offers an ambience rarely found in the vicinity: an exclusive indoor pool, a lounge and bar, and an in-house spa with a heated room and body scrub."
+        photo={photos.slots.exterior ? sitePhoto(photos, "exterior", { alt: "Hotel exterior" }) : undefined}
       />
 
       <Section>
@@ -69,7 +70,7 @@ async function AboutPageContent() {
         <SectionHeading eyebrow="Who we host" title="However you travel" />
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {guestTypes.map((g) => (
-            <div key={g.title} className="rounded-card bg-ivory-50 p-6 shadow-card">
+            <div key={g.title} className="rounded-card border border-hairline bg-white p-6">
               <h3 className="font-display text-2xl text-navy-950">{g.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-600">{g.text}</p>
             </div>
