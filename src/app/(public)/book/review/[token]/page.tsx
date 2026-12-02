@@ -6,6 +6,7 @@ import { BookingSummary, Steps } from "@/components/booking/booking-ui";
 import { HoldBanner } from "@/components/booking/hold-banner";
 import { Container } from "@/components/public/section";
 import { PayButton } from "@/components/booking/pay-button";
+import { TransferNote } from "@/components/booking/transfer-note";
 import { buttonStyles } from "@/components/ui/button";
 import { hotel } from "@/config/hotel";
 import { formatDate, formatNaira } from "@/lib/format";
@@ -79,6 +80,7 @@ async function Review({ params }: { params: Promise<{ token: string }> }) {
           ) : null}
           {rules.cancellationPolicy ? <p className="mt-4 text-sm leading-relaxed text-ink-600">{rules.cancellationPolicy}</p> : null}
 
+          <TransferNote className="mt-5" />
           <PayButton token={token} total={formatNaira(b.due_kobo)} />
           <p className="mt-3 text-[13px] text-ink-600">Card, bank transfer or USSD via Paystack. We never see your card details.</p>
           <p className="mt-1.5 text-[13px] text-ink-500">

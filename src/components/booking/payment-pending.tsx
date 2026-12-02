@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { buttonStyles } from "@/components/ui/button";
+import { TransferNote } from "./transfer-note";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 
@@ -32,6 +33,7 @@ export function WaitingForTransfer({ reference, category, heldUntil, whatsappTex
       <div className="mx-auto mt-6 h-1 max-w-xs overflow-hidden rounded-full bg-ivory-200" aria-hidden>
         <div className="h-full w-1/3 animate-pulse rounded-full bg-gold-500" />
       </div>
+      <TransferNote after className="mx-auto mt-6 max-w-md" />
       <p className="mt-6 text-sm text-ink-600" role="status">This page updates by itself. We&apos;ll also email you when it arrives. Booking {reference}.</p>
       <a href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "secondary", className: "mt-6" })}>
         Send my booking to WhatsApp
