@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { safeAction } from "@/lib/safe-action";
@@ -44,6 +44,18 @@ export function VoidSaleForm({
   const [done, setDone] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const eligible = approvers.filter((a) => a.id !== sellerId);
+  const box = useRef<HTMLDivElement>(null);
+
+  // Keyboard and mouse stations: focus the first manager (or the reason) on opening, and Escape keeps the sale.
+  useEffect(() => {
+    if (!open) return;
+    (box.current?.querySelector<HTMLElement>("button[aria-pressed]") ?? box.current?.querySelector<HTMLElement>("select"))?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   if (done) return <FormMessage tone="success">Sale voided, approved by {done}. Stock has been put back.</FormMessage>;
   if (!open) return <Button variant="danger" onClick={() => setOpen(true)}>Void sale</Button>;
@@ -61,7 +73,7 @@ export function VoidSaleForm({
   const ready = (!cash || returned) && (reason !== "other" || note.trim().length >= 3) && (!onStation || (approver && pin.length >= 4));
 
   return (
-    <div className="w-full max-w-md space-y-4 rounded-xl border border-hairline bg-white p-5">
+    <div ref={box} className="w-full max-w-md space-y-4 rounded-xl border border-hairline bg-white p-5">
       <div>
         <p className="text-lg font-bold text-ink-900">Void {total}</p>
         <p className="text-sm text-ink-600">{soldLine}</p>
@@ -93,7 +105,7 @@ export function VoidSaleForm({
                   type="button"
                   aria-pressed={approver === a.id}
                   onClick={() => { setApprover(a.id); setPin(""); }}
-                  className={cn("h-11 w-fit rounded-lg border px-4 text-[15px] font-semibold", approver === a.id ? "border-navy-900 bg-[#e8eefb] text-navy-900" : "border-hairline text-ink-900")}
+                  className={cn("h-11 w-fit rounded-lg border px-4 text-[15px] font-semibold", approver === a.id ? "border-navy-900 bg-[#e8eefb] text-navy-900" : "border-hairline text-ink-900 hover:border-ink-400 hover:bg-ivory-50")}
                 >
                   {a.fullName}
                 </button>
@@ -109,7 +121,7 @@ export function VoidSaleForm({
                   <span key={i} className={cn("size-4 rounded-full border-2 border-navy-900", i < pin.length ? "bg-navy-900" : "bg-white")} />
                 ))}
               </div>
-              <NumPad onChange={setPin} maxLength={6} label="the manager's PIN" />
+              <NumPad onChange={setPin} maxLength={6} label="the manager's PIN" keyboard onEnter={() => { if (ready && !pending) submit(); }} />
             </>
           ) : null}
         </div>

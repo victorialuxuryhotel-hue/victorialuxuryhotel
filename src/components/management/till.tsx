@@ -128,6 +128,13 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
   const [editing, setEditing] = useState<{ id: string; number: number } | null>(resumeOrder ? { id: resumeOrder.id, number: resumeOrder.number } : null);
   const [step, setStep] = useState<Step>("order");
   const [method, setMethod] = useState<PayMethod>("cash");
+  // Keyboard stations: the payment step opens with its first field ready to type into (cash given, transfer
+  // reference or slip digits). Those fields set inputMode="none", so the Windows touch keyboard stays closed.
+  useEffect(() => {
+    if (step !== "pay") return;
+    const field = { cash: "cashReceived", bank_transfer: "paymentReference", pos_terminal: "slipLast4" }[method];
+    document.querySelector<HTMLInputElement>(`#till-pay [name="${field}"]`)?.focus();
+  }, [step, method]);
   const [transferRef, setTransferRef] = useState("");
   const [transferChecked, setTransferChecked] = useState(false);
   const [senderName, setSenderName] = useState("");
@@ -350,11 +357,11 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
           onOutlet={(o) => { if (o !== outlet) { setOutlet(o); setCategory("all"); setCart({}); } }}
         />
       ) : null}
-      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_24rem] print:hidden">
+      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_24rem] 3xl:grid-cols-[1fr_27rem] print:hidden">
         <section aria-label="Menu" className="min-w-0 space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-4">
           {step === "pay" ? (
             // Taking payment: the details get the wide column (room for the keypad); Confirm stays with the order.
-            <div className="mx-auto w-full max-w-md space-y-4">
+            <div className="mx-auto w-full max-w-md space-y-4 2xl:max-w-lg">
               <div>
                 <p className="text-[13px] font-semibold tracking-wide text-ink-500 uppercase">Take payment{note ? ` · ${note}` : ""}</p>
                 <p className="text-4xl font-bold tabular-nums text-ink-900">{formatNaira(total)}</p>
@@ -527,7 +534,7 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
             />
           ) : null}
           {shown.length ? (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6">
               {shown.map((m) => {
                 const out = m.stock_left === 0;
                 const off = !m.is_available || out;
@@ -918,8 +925,31 @@ function Calculator({ onClose }: { onClose: () => void }) {
     }
   };
   const keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "C", "0", "=", "+"];
+  // A physical keyboard too: digits, + - * / (or x), Enter or =, Backspace, Delete or C to clear, Escape to close.
+  const box = useRef<HTMLDivElement>(null);
+  const keyPress = useRef(press);
+  useEffect(() => {
+    keyPress.current = press;
+  });
+  useEffect(() => {
+    box.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && t !== box.current && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      const map: Record<string, string> = { "*": "×", x: "×", X: "×", "/": "÷", "-": "-", "+": "+", "=": "=", Enter: "=", Delete: "C", c: "C", C: "C", ".": "." };
+      if (e.key === "Escape") onClose();
+      else if (e.key === "Backspace") setExpr((v) => v.slice(0, -1));
+      else if (/^\d$/.test(e.key)) keyPress.current(e.key);
+      else if (map[e.key]) keyPress.current(map[e.key]!);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
-    <div role="dialog" aria-label="Calculator" className="absolute top-full right-0 z-40 mt-2 w-72 rounded-xl border border-hairline bg-white p-4 shadow-lg">
+    <div ref={box} tabIndex={-1} role="dialog" aria-label="Calculator" className="outline-none absolute top-full right-0 z-40 mt-2 w-72 rounded-xl border border-hairline bg-white p-4 shadow-lg">
       <div className="flex items-baseline justify-between">
         <p className="font-bold text-ink-900">Calculator</p>
         <p className="text-xs text-ink-500">Doesn&apos;t record anything</p>
@@ -932,7 +962,7 @@ function Calculator({ onClose }: { onClose: () => void }) {
             key={k}
             type="button"
             onClick={() => press(k === "−" ? "-" : k)}
-            className={cn("h-12 rounded-lg border text-lg font-semibold", k === "=" ? "border-navy-900 bg-navy-900 text-white" : /[÷×−+]/.test(k) ? "border-hairline bg-[#e8eefb] text-navy-900" : "border-hairline bg-white text-ink-900")}
+            className={cn("h-12 rounded-lg border text-lg font-semibold", k === "=" ? "border-navy-900 bg-navy-900 text-white hover:bg-navy-800" : /[÷×−+]/.test(k) ? "border-hairline bg-[#e8eefb] text-navy-900 hover:border-navy-300" : "border-hairline bg-white text-ink-900 hover:border-ink-400 hover:bg-ivory-50")}
           >
             {k}
           </button>

@@ -8,9 +8,11 @@ import { as, clickText, go, settle, text, until, val } from "../tests/e2e/lib.mj
 const OUT = "docs/screens";
 mkdirSync(OUT, { recursive: true });
 
-// Bar terminal: Chrome kiosk, no toolbars. Front desk: a normal Chrome window (~100px of toolbars).
-const BAR = [[1280, 720]];
-const DESK = [[1366, 668], [1920, 980]];
+// The stations are all-in-one desktops at 1920×1080 (docs/station-setup.md); 1366×768 and 1280×720 are the smaller
+// screens the app must still fit. Bar and restaurant: Chrome kiosk, no toolbars. Front desk: a normal Chrome window
+// (~100px of toolbars).
+const BAR = [[1920, 1080], [1366, 768], [1280, 720]];
+const DESK = [[1920, 980], [1366, 668], [1280, 620]];
 const booking = await val("SELECT id FROM reservations WHERE status = 'checked_in' ORDER BY check_out LIMIT 1");
 
 const shot = async (p, name, width, height) => {
@@ -31,7 +33,7 @@ for (const [width, height] of DESK) {
 }
 
 // Interface brief (I1–I11): the screens it names, at the sizes it names.
-const INTERFACE = [[1366, 768], [1920, 1080]];
+const INTERFACE = [[1920, 1080], [1366, 768], [1280, 720]];
 const reference = await val("SELECT reference FROM reservations WHERE status = 'checked_in' ORDER BY check_out LIMIT 1");
 for (const [width, height] of INTERFACE) {
   for (const [name, role, path] of [

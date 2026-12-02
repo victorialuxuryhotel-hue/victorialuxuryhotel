@@ -101,7 +101,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
                     const who = o.taken_by ?? o.created_by_name ?? "Staff";
                     const at = o.paid_at ?? o.created_at;
                     return (
-                      <tr key={o.id}>
+                      <tr key={o.id} className="hover:bg-ivory-50">
                         <td className="whitespace-nowrap px-3 py-2.5">
                           {o.receipt_number ? <span className="font-bold text-ink-900">{o.receipt_number}</span> : <span className="text-ink-900">{o.note || `Order #${o.number}`}</span>}
                         </td>
