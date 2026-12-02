@@ -66,8 +66,17 @@ export function StationLock({ stationName, minutes }: { stationName: string; min
     };
     const events = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, arm, { passive: true }));
+    // Moving the mouse counts as activity too (desktop stations), at most once a second.
+    let moved = 0;
+    const onMove = () => {
+      if (Date.now() - moved < 1000) return;
+      moved = Date.now();
+      arm();
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
     arm();
     return () => {
+      window.removeEventListener("mousemove", onMove);
       events.forEach((e) => window.removeEventListener(e, arm));
       if (timer.current) clearTimeout(timer.current);
     };
@@ -107,8 +116,17 @@ export function IdleLock({ name, roleLabel, minutes }: { name: string; roleLabel
     };
     const events = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, arm, { passive: true }));
+    // Moving the mouse counts as activity too (desktop stations), at most once a second.
+    let moved = 0;
+    const onMove = () => {
+      if (Date.now() - moved < 1000) return;
+      moved = Date.now();
+      arm();
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
     arm();
     return () => {
+      window.removeEventListener("mousemove", onMove);
       events.forEach((e) => window.removeEventListener(e, arm));
       if (timer.current) clearTimeout(timer.current);
     };

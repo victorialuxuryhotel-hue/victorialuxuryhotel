@@ -103,7 +103,7 @@ export function CloseDayForm({ who, day, openOrders }: { who: string; day: strin
   }
 
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)_minmax(0,1fr)]">
+    <form action={action} className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[300px_minmax(0,34rem)_26rem]">
       {left}
       <div className="flex flex-col gap-4">
         {openOrders ? (
@@ -133,7 +133,7 @@ export function CloseDayForm({ who, day, openOrders }: { who: string; day: strin
         {error}
         <Button type="submit" size="lg" className="mt-auto w-full" pending={pending} disabled={!!openOrders || counted === ""}>Submit my count</Button>
       </div>
-      <NumPad onChange={setCounted} doubleZero large maxLength={10} label="the cash you counted" className="content-start gap-2.5" />
+      <NumPad onChange={setCounted} doubleZero large maxLength={10} label="the cash you counted" className="w-full max-w-[26rem] content-start gap-2.5" />
     </form>
   );
 }

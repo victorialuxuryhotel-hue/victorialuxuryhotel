@@ -10,6 +10,8 @@
 @custom-variant guest (&:where(.guest, .guest *));
 
 @theme {
+  /* Large desktop stations (all-in-one PCs at 1920×1080): the till shows 6 menu items per row from here. */
+  --breakpoint-3xl: 112.5rem;
   --font-display: var(--font-display-base), "Cormorant Garamond", Georgia, serif;
   --font-sans: var(--font-sans-base), "Lora", Georgia, serif;
 

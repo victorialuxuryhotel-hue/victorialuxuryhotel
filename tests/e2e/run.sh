@@ -18,7 +18,7 @@ if ! curl -sf -o /dev/null "$BASE/login"; then
 fi
 
 files=("$@")
-[ ${#files[@]} -eq 0 ] && files=(tests/e2e/stationSignIn.e2e.mjs tests/e2e/twostep.e2e.mjs tests/e2e/auth.e2e.mjs tests/e2e/invite.e2e.mjs tests/e2e/workflows.e2e.mjs tests/e2e/payments.e2e.mjs tests/e2e/changes.e2e.mjs tests/e2e/approvals.e2e.mjs tests/e2e/till.e2e.mjs tests/e2e/hall.e2e.mjs tests/e2e/photos.e2e.mjs tests/e2e/ops.e2e.mjs)
+[ ${#files[@]} -eq 0 ] && files=(tests/e2e/stationSignIn.e2e.mjs tests/e2e/twostep.e2e.mjs tests/e2e/auth.e2e.mjs tests/e2e/invite.e2e.mjs tests/e2e/workflows.e2e.mjs tests/e2e/payments.e2e.mjs tests/e2e/changes.e2e.mjs tests/e2e/approvals.e2e.mjs tests/e2e/till.e2e.mjs tests/e2e/desktop.e2e.mjs tests/e2e/hall.e2e.mjs tests/e2e/photos.e2e.mjs tests/e2e/ops.e2e.mjs)
 
 # The Clerk development keys are only needed for the tests about Clerk.
 if printf '%s\n' "${files[@]}" | grep -qE '(twostep|auth|invite)\.e2e\.mjs$'; then

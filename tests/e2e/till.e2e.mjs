@@ -188,7 +188,8 @@ const ref = String(Date.now()).slice(-6);
   check("a wrong manager PIN refuses the void", (await val("SELECT status FROM pos_orders WHERE id = ?", orderId)) === "paid");
   for (const d of manager.pin) await pad(d);
   await clickText(p, "button", "Void ₦");
-  await waitForText(p, /Sale voided, approved by/);
+  // The page refreshes to the voided sale straight away, so wait for the database rather than the short message.
+  await until(async () => (await val("SELECT status FROM pos_orders WHERE id = ?", orderId)) === "void", "the sale voided", 20000);
   const v = await one("SELECT status, void_approved_by, void_reason_code, void_cash_returned FROM pos_orders WHERE id = ?", orderId);
   check("the right PIN voids it, approved by the manager", v?.status === "void" && v?.void_approved_by === manager.id && v?.void_reason_code === "rung_up_wrongly" && v?.void_cash_returned === 1, JSON.stringify(v));
   const open = await one("SELECT staff_id FROM staff_sessions WHERE station_id = ? AND ended_at IS NULL", acc.station.id);
