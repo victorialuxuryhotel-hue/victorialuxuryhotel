@@ -57,11 +57,18 @@ export function MoneyInput({ className, ...props }: InputHTMLAttributes<HTMLInpu
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(control, "h-11 pr-8", guestHeight(className), className)} {...props}>
+    <select className={cn(control, "select-chevron h-11 pr-10", guestHeight(className), className)} {...props}>
       {children}
     </select>
   );
 }
+
+/**
+ * The look of a button that opens a dropdown menu (a filter, a sort): the same box as a Select, with the chevron from
+ * `MenuChevron` (src/components/ui/menu.tsx) on the right. Open, it keeps the focus outline.
+ */
+export const dropdownButton =
+  "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-[#bdb7a8] bg-white pl-3 pr-2.5 text-left text-sm text-ink-900 hover:border-ink-900/45 focus-visible:border-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700/20 aria-expanded:border-navy-700 aria-expanded:ring-2 aria-expanded:ring-navy-700/20";
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea className={cn(control, "min-h-24 py-2", className)} {...props} />;

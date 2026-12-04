@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FormMessage, Input } from "@/components/ui/form";
+import { FormMessage, Input, Select } from "@/components/ui/form";
 import Link from "next/link";
 import { buttonStyles } from "@/components/ui/button";
 import { closeDebitIssue, confirmPayment } from "@/server/payments";
@@ -52,10 +52,10 @@ export function CloseIssueForm({ id, recordHref }: { id: string; recordHref: str
         </>
       ) : mode === "not" ? (
         <>
-          <select name="outcome" aria-label="What the bank said" className="h-10 rounded-lg border border-[#bdb7a8] bg-white px-2 text-sm">
+          <Select name="outcome" aria-label="What the bank said" className="h-10 w-auto text-sm">
             <option value="not_debited">Not debited</option>
             <option value="refunded_by_bank">Reversed by the bank</option>
-          </select>
+          </Select>
           <Input name="note" required minLength={5} placeholder="What the bank said" aria-label="What the bank said" className="h-10 w-64 text-sm" autoFocus />
           <Button type="submit" size="sm" pending={pending}>Close</Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setMode(null)}>Back</Button>

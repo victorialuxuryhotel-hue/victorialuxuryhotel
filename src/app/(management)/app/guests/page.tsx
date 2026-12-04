@@ -11,7 +11,9 @@ import { EmptyState, LoadingState } from "@/components/ui/feedback";
 import { requireStaff } from "@/server/auth";
 import { listGuests } from "@/server/queries/guests";
 import { GUEST_SORTS, guestSort, type GuestSort } from "@/server/domain/guest-list";
-import { Menu, MenuItem } from "@/components/ui/menu";
+import { Menu, MenuChevron, MenuItem } from "@/components/ui/menu";
+import { dropdownButton } from "@/components/ui/form";
+import { cn } from "@/lib/utils/cn";
 
 export const metadata: Metadata = { title: "Guests" };
 
@@ -42,8 +44,8 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           <Menu
             align="right"
             label={`Sort: ${sortLabel}`}
-            buttonClassName="flex h-9 items-center gap-2 rounded-lg border border-[#bdb7a8] bg-white px-3 text-sm text-ink-900 hover:border-ink-900/45"
-            button={<><span>{sortLabel}</span><span aria-hidden className="text-[#5b6372]">▾</span></>}
+            buttonClassName={cn(dropdownButton, "h-9 w-auto")}
+            button={<><span>{sortLabel}</span><MenuChevron /></>}
           >
             {GUEST_SORTS.map(([s, label]) => (
               <MenuItem key={s} href={sortHref(s)} selected={s === sort}>{label}</MenuItem>

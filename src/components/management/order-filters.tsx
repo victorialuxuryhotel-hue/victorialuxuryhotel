@@ -57,8 +57,9 @@ export function OrderFilters({ values, today, people, statuses, methods, outlets
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-end">
         <form
+          className="col-span-2"
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
@@ -66,7 +67,7 @@ export function OrderFilters({ values, today, people, statuses, methods, outlets
           }}
         >
           <label htmlFor="order-q" className="sr-only">Receipt, order number or item</label>
-          <Input id="order-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q !== (values.q ?? "") && go({ q: q.trim() || undefined })} placeholder="Receipt number" className="w-56" maxLength={60} />
+          <Input id="order-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q !== (values.q ?? "") && go({ q: q.trim() || undefined })} placeholder="Receipt number" className="w-full sm:w-56" maxLength={60} />
         </form>
         <Select
           aria-label="Dates"
@@ -77,27 +78,27 @@ export function OrderFilters({ values, today, people, statuses, methods, outlets
             const d = datesOf(r, today);
             if (d) go({ from: d[0], to: d[1] });
           }}
-          className="w-40"
+          className="w-full sm:w-40"
         >
           {Object.entries(RANGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
         {range === "custom" ? (
           <>
-            <Input type="date" aria-label="From" defaultValue={values.from} max={today} onChange={(e) => e.target.value && go({ from: e.target.value, to: values.to < e.target.value ? e.target.value : values.to })} className="w-40" />
-            <Input type="date" aria-label="To" defaultValue={values.to} max={today} onChange={(e) => e.target.value && go({ to: e.target.value })} className="w-40" />
+            <Input type="date" aria-label="From" defaultValue={values.from} max={today} onChange={(e) => e.target.value && go({ from: e.target.value, to: values.to < e.target.value ? e.target.value : values.to })} className="w-full sm:w-40" />
+            <Input type="date" aria-label="To" defaultValue={values.to} max={today} onChange={(e) => e.target.value && go({ to: e.target.value })} className="w-full sm:w-40" />
           </>
         ) : null}
-        <Select aria-label="Counter" value={values.outlet ?? ""} onChange={(e) => go({ outlet: e.target.value || undefined })} className="w-44">
+        <Select aria-label="Counter" value={values.outlet ?? ""} onChange={(e) => go({ outlet: e.target.value || undefined })} className="w-full sm:w-44">
           <option value="">Both counters</option>
           {Object.entries(outlets).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
         {people ? (
-          <Select aria-label="Sold by" value={values.staffId ?? ""} onChange={(e) => go({ staffId: e.target.value || undefined })} className="w-44">
+          <Select aria-label="Sold by" value={values.staffId ?? ""} onChange={(e) => go({ staffId: e.target.value || undefined })} className="w-full sm:w-44">
             <option value="">Everyone</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
         ) : null}
-        <Select aria-label="Method" value={values.method ?? ""} onChange={(e) => go({ method: e.target.value || undefined })} className="w-44">
+        <Select aria-label="Method" value={values.method ?? ""} onChange={(e) => go({ method: e.target.value || undefined })} className="w-full sm:w-44">
           <option value="">Any method</option>
           {Object.entries(methods).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>

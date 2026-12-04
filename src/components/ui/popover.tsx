@@ -58,7 +58,7 @@ export function Popover({
         aria-controls={id}
         aria-haspopup={role === "menu" ? "menu" : "dialog"}
         onClick={() => setOpen((v) => !v)}
-        className={triggerClassName}
+        className={cn("group", triggerClassName)}
       >
         {trigger}
       </button>

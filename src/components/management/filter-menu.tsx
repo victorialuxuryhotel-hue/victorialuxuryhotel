@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Menu, MenuItem, MenuSeparator, menuItemClass } from "@/components/ui/menu";
+import { dropdownButton } from "@/components/ui/form";
+import { Menu, MenuChevron, MenuItem, MenuSeparator, menuItemClass } from "@/components/ui/menu";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -30,10 +31,10 @@ export function FilterMultiMenu({ name, label, values, options }: { name: string
         button={
           <>
             <span className="truncate">{summary}</span>
-            <span aria-hidden className="text-[#5b6372]">▾</span>
+            <MenuChevron />
           </>
         }
-        buttonClassName="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg border border-[#bdb7a8] bg-white px-3 text-sm text-ink-900 hover:border-ink-900/45 md:h-10 md:w-44"
+        buttonClassName={cn(dropdownButton, "md:h-10 md:w-44")}
       >
         {options.map(([v, l]) => {
           const on = chosen.includes(v);
@@ -59,7 +60,7 @@ export function FilterMultiMenu({ name, label, values, options }: { name: string
 }
 
 /**
- * A list filter as a dropdown (design D2): "Any status ▾" opens the choices with a tick on the chosen one and
+ * A list filter as a dropdown (design D2): "Any status" opens the choices with a tick on the chosen one and
  * Clear. Choosing one submits the surrounding search form, so the list updates straight away.
  */
 export function FilterMenu({ name, label, value, options }: { name: string; label: string; value?: string; options: Array<[string, string]> }) {
@@ -78,10 +79,10 @@ export function FilterMenu({ name, label, value, options }: { name: string; labe
         button={
           <>
             <span className="truncate">{current ? current[1] : `Any ${label.toLowerCase()}`}</span>
-            <span aria-hidden className="text-[#5b6372]">▾</span>
+            <MenuChevron />
           </>
         }
-        buttonClassName="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg border border-[#bdb7a8] bg-white px-3 text-sm text-ink-900 hover:border-ink-900/45 md:h-10 md:w-40"
+        buttonClassName={cn(dropdownButton, "md:h-10 md:w-40")}
       >
         {options.map(([v, l]) => (
           <MenuItem key={v} selected={v === value} onSelect={() => choose(v)}>{l}</MenuItem>
