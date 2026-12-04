@@ -36,7 +36,7 @@ async function Departments({ canOpenHall }: { canOpenHall: boolean }) {
   const cell = "px-3 py-3 text-right tabular-nums whitespace-nowrap sm:px-4";
   return (
     <Card>
-      <CardHeader title="Departments" description="Money received by each department, kept separate." />
+      <CardHeader title="Departments" description="Money received by each department" />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-ink-500">

@@ -51,7 +51,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       <div className="px-4 py-4 lg:px-8">
         {tab === "rules" ? <BookingRulesForm rules={rules} /> : null}
         {tab === "payments" ? (
-          <SettingsSection title="Payment details" description="The hotel's bank account for transfers, and the POS terminals.">
+          <SettingsSection title="Payment details" description="Bank account and POS terminals">
             <div className="p-5"><PaymentDetailsForm value={pay} /></div>
           </SettingsSection>
         ) : null}
@@ -61,7 +61,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
           </SettingsSection>
         ) : null}
         {tab === "promos" ? (
-          <SettingsSection title="Promo codes" description="Percent off the room price when a guest enters the code.">
+          <SettingsSection title="Promo codes" description="Percent off the room price">
             <PromoManager promos={catalogue.promos} />
           </SettingsSection>
         ) : null}

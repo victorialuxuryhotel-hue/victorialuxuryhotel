@@ -128,7 +128,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     <>
       <PageHeader
         title="Daily closings"
-        description="Each person's count against what the system expected"
+        description="Each person's count against the expected amount"
         actions={seller ? <Link href="/app/sales/closing?mine=1" className={buttonStyles({ variant: "secondary" })}>Close my day</Link> : null}
       />
       <div className="space-y-4 px-4 py-5 lg:px-8">

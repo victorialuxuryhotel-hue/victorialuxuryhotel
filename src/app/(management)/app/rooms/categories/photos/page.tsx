@@ -23,7 +23,7 @@ async function Content() {
       <Card>
         <CardHeader
           title="Photo places"
-          description="One photo for each place on the website. The homepage On site cards (pool, lounge, restaurant, club) take up to 4 each, shown together."
+          description="One photo for each place on the website. The homepage On site cards take up to 4 each."
         />
         {photoSlots.map((s) => (
           <SitePhotoSlot key={s.slot} slot={s.slot} label={s.label} where={s.where} shape={s.shape} shot={s.shot} photos={bySlot[s.slot] ?? []} max={isCardSlot(s.slot) ? CARD_PHOTOS : 1} />
@@ -43,7 +43,7 @@ async function Content() {
 export default function WebsitePhotosPage() {
   return (
     <>
-      <PageHeader title="Rates & room types" description="Photos for the homepage, facilities, about and gallery pages." />
+      <PageHeader title="Rates & room types" description="Photos used across the website" />
       <RatesTabs current="photos" />
       <div className="px-4 py-6 lg:px-8">
         <Suspense fallback={<LoadingState />}><Content /></Suspense>

@@ -210,7 +210,7 @@ export function AddStockItem() {
         open={open}
         onClose={() => setOpen(false)}
         title="Add stock item"
-        subtitle="Something the restaurant or bar keeps a count of"
+        subtitle="An item the restaurant or bar counts"
         footer={<Button type="submit" form="add-stock-item" size="lg" className="w-full" pending={pending}>Add item</Button>}
       >
         <form id="add-stock-item" action={action} className="space-y-4">
