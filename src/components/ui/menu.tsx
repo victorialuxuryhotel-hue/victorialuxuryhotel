@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
@@ -87,7 +88,7 @@ export function Menu({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((v) => !v)}
-        className={buttonClassName}
+        className={cn("group", buttonClassName)}
       >
         {button}
       </button>
@@ -109,6 +110,16 @@ export function Menu({
         </MenuContext.Provider>
       ) : null}
     </div>
+  );
+}
+
+/** The chevron on a dropdown button: turns over while the menu is open. `up` for a menu that opens above its button. */
+export function MenuChevron({ up = false, className }: { up?: boolean; className?: string }) {
+  return (
+    <ChevronDown
+      aria-hidden
+      className={cn("size-4 shrink-0 text-[#6b7280] transition-transform duration-150 group-aria-expanded:rotate-180", up && "rotate-180 group-aria-expanded:rotate-0", className)}
+    />
   );
 }
 

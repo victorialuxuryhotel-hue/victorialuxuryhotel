@@ -2,7 +2,7 @@
 
 import { SignOutButton } from "@clerk/nextjs";
 import { staffRole, type StaffRole } from "@/domain/status";
-import { Menu, MenuHeader, MenuItem, MenuSeparator, menuItemClass } from "@/components/ui/menu";
+import { Menu, MenuChevron, MenuHeader, MenuItem, MenuSeparator, menuItemClass } from "@/components/ui/menu";
 import { cn } from "@/lib/utils/cn";
 import { requestLock } from "./idle-lock";
 
@@ -29,7 +29,7 @@ export function StaffCard({ fullName, role, children, onStation = false, signedI
             <span className="block truncate text-sm font-semibold text-white">{fullName}</span>
             <span className="block truncate text-xs text-[#aab3d6]">{staffRole[role]}</span>
           </span>
-          <span aria-hidden className="text-xs text-[#aab3d6]">▴</span>
+          <MenuChevron up className="text-[#aab3d6]" />
         </>
       }
     >

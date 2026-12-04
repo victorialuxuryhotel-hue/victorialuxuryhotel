@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, MessageSquare, Minus, Plus, Printer, Repeat2, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormMessage, Input, Select } from "@/components/ui/form";
+import { dropdownButton, FormMessage, Input, Select } from "@/components/ui/form";
+import { MenuChevron } from "@/components/ui/menu";
 import { Segmented, Tabs } from "@/components/ui/choice";
 import { Popover } from "@/components/ui/popover";
 import { requestLock } from "./idle-lock";
@@ -792,7 +793,7 @@ function TillBar({ bar, attendant, outlet, locked, onOutlet }: { bar: NonNullabl
           label={`${attendant}'s till menu`}
           role="menu"
           triggerClassName="flex h-9 items-center gap-2 rounded-lg px-1 text-white hover:bg-white/10 pointer-coarse:h-11"
-          trigger={<><span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-gold-400 text-[13px] font-bold text-[#0b1f5c]">{initials}</span><span className="text-sm">{first}</span><span aria-hidden className="text-xs">▾</span></>}
+          trigger={<><span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-gold-400 text-[13px] font-bold text-[#0b1f5c]">{initials}</span><span className="text-sm">{first}</span><MenuChevron className="text-white/70" /></>}
           panelClassName="w-64 p-1"
         >
           {(close) => (
@@ -837,8 +838,8 @@ function TableOrName({ value, onChange, open, outlet }: { value: string; onChang
         label="Table or name"
         align="stretch"
         role="menu"
-        triggerClassName="flex h-11 w-full items-center justify-between rounded-lg border border-[#bdb7a8] bg-white px-3 text-[15px] text-ink-900"
-        trigger={<><span className={value ? "" : "text-ink-500"}>{value || "No table"}</span><span aria-hidden>▾</span></>}
+        triggerClassName={cn(dropdownButton, "text-[15px]")}
+        trigger={<><span className={cn("truncate", value ? "" : "text-ink-500")}>{value || "No table"}</span><MenuChevron /></>}
         panelClassName="top-auto bottom-[calc(100%+6px)] max-h-60 overflow-y-auto p-1"
       >
         {(close) => (
