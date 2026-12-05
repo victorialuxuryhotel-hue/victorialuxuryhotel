@@ -599,8 +599,8 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
                 <p className="rounded-md bg-success-50 px-3 py-2 text-lg font-semibold tabular-nums text-success-700">Give change: {formatNaira(receipt.cashReceivedKobo - receipt.totalKobo)}</p>
               ) : null}
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="secondary" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Print</Button>
-                <Button autoFocus onClick={() => { setReceipt(null); reset(); }}>New order</Button>
+                <Button variant="secondary" onClick={() => window.print()} className="w-full"><Printer className="size-4" aria-hidden /> Print</Button>
+                <Button autoFocus onClick={() => { setReceipt(null); reset(); }} className="w-full">New order</Button>
               </div>
               <p className="text-xs text-ink-500">Or tap an item on the menu to start the next order.</p>
             </div>

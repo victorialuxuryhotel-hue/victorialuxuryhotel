@@ -51,8 +51,8 @@ function CancelConfirm({ r, onKeep }: { r: R; onKeep: () => void }) {
       )}
       {state && !state.ok ? <FormMessage>{state.message}</FormMessage> : null}
       <div className="grid grid-cols-2 gap-2.5">
-        <Button type="button" variant="secondary" size="lg" onClick={onKeep} className="whitespace-nowrap px-3">Keep booking</Button>
-        <Button type="submit" variant="danger" size="lg" pending={pending}>Yes, cancel</Button>
+        <Button type="button" variant="secondary" size="lg" onClick={onKeep} className="w-full whitespace-nowrap px-3">Keep booking</Button>
+        <Button type="submit" variant="danger" size="lg" pending={pending} className="w-full">Yes, cancel</Button>
       </div>
     </form>
   );
@@ -73,8 +73,8 @@ function NoShowConfirm({ r, onKeep }: { r: R; onKeep: () => void }) {
       <p className="text-sm text-ink-700">The booking closes and the room is released for tonight. You can undo this for a few seconds afterwards.</p>
       {state && !state.ok ? <FormMessage>{state.message}</FormMessage> : null}
       <div className="grid grid-cols-2 gap-2.5">
-        <Button type="button" variant="secondary" size="lg" onClick={onKeep} className="whitespace-nowrap px-3">Keep booking</Button>
-        <Button type="submit" variant="danger" size="lg" pending={pending}>Yes, no-show</Button>
+        <Button type="button" variant="secondary" size="lg" onClick={onKeep} className="w-full whitespace-nowrap px-3">Keep booking</Button>
+        <Button type="submit" variant="danger" size="lg" pending={pending} className="w-full">Yes, no-show</Button>
       </div>
     </form>
   );

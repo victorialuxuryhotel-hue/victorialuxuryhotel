@@ -168,8 +168,8 @@ function ManageForm({ s, isSelf, onDone }: { s: StaffRow; isSelf: boolean; onDon
               <p className="text-[15px] text-ink-900">Make {s.name} an owner?</p>
               <p className="text-sm text-ink-600">Owners can invite and remove staff, change roles and see everything. This is logged with your name.</p>
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" onClick={() => setConfirmOwner(false)}>Cancel</Button>
-                <Button type="submit" variant="accent" pending={ownerPending}>Make owner</Button>
+                <Button variant="secondary" onClick={() => setConfirmOwner(false)} className="w-full">Cancel</Button>
+                <Button type="submit" variant="accent" pending={ownerPending} className="w-full">Make owner</Button>
               </div>
             </form>
           ) : (
