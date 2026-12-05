@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckCircle2, ChevronRight, Search } from "lucide-react";
@@ -158,13 +159,13 @@ export function TodayView({
             {signedIn}
             <div className="flex flex-wrap items-center justify-end gap-2">
               {/* "/" jumps here (front desk shortcut); searches all bookings. */}
-              <form method="get" action="/app/reservations" className="relative w-80 max-w-full" role="search">
+              <Form action="/app/reservations" className="relative w-80 max-w-full" role="search">
                 <input type="hidden" name="tab" value="all" />
                 <label className="sr-only" htmlFor="today-search">Find a booking</label>
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
                 <Input id="today-search" type="search" name="q" placeholder="Find a booking: name, phone, room" data-search="" aria-keyshortcuts="/" className="h-11 pl-9 pointer-fine:md:pr-9" />
                 <SlashHint />
-              </form>
+              </Form>
               <Link href="/app/walk-in" className={buttonStyles({ variant: "secondary" })}>Walk-in</Link>
               <Link href="/app/reservations/new" className={buttonStyles()}>New booking</Link>
             </div>

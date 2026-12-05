@@ -60,7 +60,16 @@ function NavLinks({ onNavigate, base, allowed }: { onNavigate?: () => void; base
 }
 
 /** The wordmark (design D1): "Victoria Luxury" in the serif, MANAGEMENT in gold under it. */
-function Brand({ base }: { base: string }) {
+function Brand({ base, compact = false }: { base: string; compact?: boolean }) {
+  if (compact) {
+    // The phone bar is 56px tall: a small logo with MANAGEMENT beside it, so nothing spills onto the page.
+    return (
+      <Link href={base} className="flex items-center gap-2.5 px-3 leading-none" aria-label="Victoria Luxury management, home">
+        <Logo onDark decorative className="w-11 rounded-lg p-1" />
+        <span className="text-[11px] font-semibold tracking-[0.16em] text-gold-400">MANAGEMENT</span>
+      </Link>
+    );
+  }
   return (
     <Link href={base} className="block px-6 leading-none" aria-label="Victoria Luxury management, home">
       <Logo onDark decorative className="w-[88px] rounded-xl p-1.5" />
@@ -95,7 +104,7 @@ export function MobileBar({ footer, base = "/app", allowed }: NavProps) {
   return (
     <div data-app-nav="" className="sticky top-0 z-50 lg:hidden print:hidden">
       <div className="flex h-14 items-center justify-between bg-[#0b1f5c] pr-1.5">
-        <Brand base={base} />
+        <Brand base={base} compact />
         <span className="ml-auto">{canSearch(base, allowed) ? <GlobalSearch compact /> : null}</span>
         <button
           ref={toggle}

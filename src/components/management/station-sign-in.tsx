@@ -120,7 +120,7 @@ export function StationSignIn({ stationName, roster, onSignedIn }: { stationName
         <p className="font-brand text-[30px] text-white">{stationName}</p>
         <p className="text-[15px] text-[#cfd6f0]">Locked. Tap your name to start.</p>
         {roster.length ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3">
             {roster.map((p) => (
               <li key={p.id}>
                 <button
@@ -129,7 +129,7 @@ export function StationSignIn({ stationName, roster, onSignedIn }: { stationName
                   disabled={!p.hasPin}
                   aria-pressed={picked?.id === p.id}
                   className={cn(
-                    "flex h-[84px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-white disabled:opacity-60",
+                    "flex h-full min-h-[84px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-white px-2 py-2.5 text-center disabled:opacity-60",
                     picked?.id === p.id ? "border-2 border-[#021c6c]" : "border border-[#e4e0d6]",
                   )}
                 >

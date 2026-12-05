@@ -1,3 +1,4 @@
+import Form from "next/form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -96,22 +97,22 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             ))}
           </nav>
           {months.length ? (
-            <form action="/app/sales/reports">
+            <Form action="/app/sales/reports">
               {outlet ? <input type="hidden" name="outlet" value={outlet} /> : null}
               <AutoSubmitSelect name="range" defaultValue={months.includes(range) ? range : ""} aria-label="Earlier month" className="w-48">
                 <option value="" disabled>Earlier month…</option>
                 {months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
               </AutoSubmitSelect>
-            </form>
+            </Form>
           ) : null}
           <span className="flex-1" />
-          <form action="/app/sales/reports">
+          <Form action="/app/sales/reports">
             <input type="hidden" name="range" value={range} />
             <AutoSubmitSelect name="outlet" defaultValue={outlet ?? ""} aria-label="Counter" className="w-44">
               <option value="">Both counters</option>
               {(Object.keys(OUTLETS) as Outlet[]).map((o) => <option key={o} value={o}>{OUTLETS[o]}</option>)}
             </AutoSubmitSelect>
-          </form>
+          </Form>
           <a href={`${ordersCsv}&format=xlsx`} className={buttonStyles({ variant: "secondary" })}>Export to Excel</a>
         </div>
 

@@ -135,15 +135,15 @@ export function IdleLock({ name, roleLabel, minutes }: { name: string; roleLabel
   if (!locked) return null;
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="locked-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-950/95 p-6 print:hidden">
-      <div className="w-full max-w-sm rounded-card bg-ivory-50 p-6 text-center shadow-lg">
-        <Lock className="mx-auto size-8 text-navy-800" aria-hidden />
-        <h2 id="locked-title" className="mt-3 font-display text-2xl text-navy-950">Locked</h2>
-        <p className="mt-1 text-sm text-ink-600">
+      <div className="w-full max-w-lg rounded-card bg-ivory-50 px-6 py-8 text-center shadow-lg sm:px-10 sm:py-10">
+        <Lock className="mx-auto size-10 text-navy-800" aria-hidden />
+        <h2 id="locked-title" className="mt-4 font-display text-3xl text-navy-950">Locked</h2>
+        <p className="mt-2 text-base text-ink-600">
           Signed in as <span className="font-medium text-ink-900">{name}</span> ({roleLabel})
         </p>
-        <div className="mt-6 grid gap-2">
-          <Button size="lg" autoFocus onClick={() => setLocked(false)}>Continue as {name.split(" ")[0]}</Button>
-          <Button size="lg" variant="secondary" onClick={() => signOut({ redirectUrl: "/login" })}>Switch user</Button>
+        <div className="mt-8 grid grid-cols-2 gap-3">
+          <Button size="lg" autoFocus onClick={() => setLocked(false)} className="min-w-0 truncate">Continue as {name.split(" ")[0]}</Button>
+          <Button size="lg" variant="secondary" onClick={() => signOut({ redirectUrl: "/login" })} className="min-w-0">Switch user</Button>
         </div>
       </div>
     </div>

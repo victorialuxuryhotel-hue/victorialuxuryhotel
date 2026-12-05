@@ -9,7 +9,8 @@ import { PAGE_SIZE, Pager, pageFrom } from "@/components/management/pager";
 import { ReservationTable } from "@/components/management/reservation-table";
 import { BookingPanel } from "@/components/management/booking-panel";
 import { withBooking, withoutBooking } from "@/lib/panel";
-import { FilterSelect, ListToolbar, Tabs } from "@/components/management/toolbar";
+import { FilterSelect, ListToolbar } from "@/components/management/toolbar";
+import { TabNav, type TabItem } from "@/components/ui/tab-nav";
 import { buttonStyles } from "@/components/ui/button";
 import { Section } from "@/components/ui/card";
 import { EmptyState, LoadingState } from "@/components/ui/feedback";
@@ -31,6 +32,9 @@ const tabs: Array<{ key: ReservationTab; label: string }> = [
   { key: "all", label: "All" },
 ];
 
+const tabItems = (counts?: Partial<Record<ReservationTab, number>>): TabItem[] =>
+  tabs.map((t) => ({ value: t.key, label: t.label, href: `/app/reservations?tab=${t.key}`, count: t.key === "all" ? undefined : counts?.[t.key] }));
+
 type SP = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -49,14 +53,14 @@ async function Content({ searchParams }: { searchParams: SP }) {
     tabCounts(),
   ]);
   const rows = fetched.slice(0, PAGE_SIZE);
-  const href = (key: string) => `/app/reservations?tab=${key}`;
   const filtered = Boolean(q || status || one(sp.source));
   const count = !filtered && tab !== "all" ? counts[tab as keyof typeof counts] : page === 1 && fetched.length <= PAGE_SIZE ? rows.length : undefined;
   return (
     <>
     {one(sp.booking) ? <BookingPanel reference={one(sp.booking)!} closeHref={withoutBooking("/app/reservations", sp)} /> : null}
-    <Tabs inset={false} items={tabs.map((t) => ({ label: t.label, href: href(t.key), active: t.key === tab, count: t.key === "all" ? undefined : counts[t.key as keyof typeof counts] }))} />
+    <TabNav label="Bookings" items={tabItems(counts)} current={tab} className="gap-[22px]" />
     <ListToolbar
+      action="/app/reservations"
       placeholder="Name, phone or reference"
       defaultQuery={q}
       hidden={{ tab }}
@@ -97,7 +101,14 @@ export default function ReservationsPage(props: PageProps<"/app/reservations">) 
         actions={<Suspense fallback={null}><NewReservationButton /></Suspense>}
       />
       <div className="space-y-3.5 px-4 py-5 lg:px-7">
-        <Suspense fallback={<LoadingState />}>
+        <Suspense
+          fallback={
+            <>
+              <TabNav label="Bookings" items={tabItems()} param="tab" defaultValue="upcoming" className="gap-[22px]" />
+              <LoadingState />
+            </>
+          }
+        >
           <Content searchParams={props.searchParams} />
         </Suspense>
       </div>
