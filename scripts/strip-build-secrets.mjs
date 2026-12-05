@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const PUBLIC = new Set(["EMAIL_FROM", "HOTEL_NOTIFY_EMAIL", "PAYSTACK_BASE_URL", "RESEND_BASE_URL", "RATE_LIMIT_HOLDS_PER_HOUR", "RATE_LIMIT_PAYMENTS_PER_HOUR"]);
+const PUBLIC = new Set(["EMAIL_FROM", "HOTEL_NOTIFY_EMAIL", "EMAIL_REPLY_TO", "PAYSTACK_BASE_URL", "RESEND_BASE_URL", "RATE_LIMIT_HOLDS_PER_HOUR", "RATE_LIMIT_PAYMENTS_PER_HOUR"]);
 const isPublic = (key) => key.startsWith("NEXT_PUBLIC_") || PUBLIC.has(key);
 
 const envFile = path.join(".open-next", "cloudflare", "next-env.mjs");

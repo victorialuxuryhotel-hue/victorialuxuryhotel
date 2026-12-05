@@ -13,6 +13,7 @@ export async function sendEmail(email: Email): Promise<boolean> {
     logger.info("email.skipped_no_api_key", { to: redact(email.to), subject: email.subject });
     return false;
   }
+  const replyTo = serverEnv.emailReplyTo();
   try {
     const res = await fetch(`${serverEnv.resendBaseUrl()}/emails`, {
       method: "POST",
@@ -21,7 +22,7 @@ export async function sendEmail(email: Email): Promise<boolean> {
         "Content-Type": "application/json",
         ...(email.idempotencyKey ? { "Idempotency-Key": email.idempotencyKey } : {}),
       },
-      body: JSON.stringify({ from: serverEnv.emailFrom(), to: [email.to], subject: email.subject, html: email.html, text: email.text }),
+      body: JSON.stringify({ from: serverEnv.emailFrom(), to: [email.to], subject: email.subject, html: email.html, text: email.text, ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {

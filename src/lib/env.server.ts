@@ -20,4 +20,6 @@ export const serverEnv = {
     process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_") ? "https://api.paystack.co" : process.env.PAYSTACK_BASE_URL || "https://api.paystack.co",
   resendBaseUrl: () => process.env.RESEND_BASE_URL || "https://api.resend.com",
   hotelNotifyEmail: () => process.env.HOTEL_NOTIFY_EMAIL || null,
+  /** Where a guest's reply to a booking email goes (the sending address only sends). */
+  emailReplyTo: () => process.env.EMAIL_REPLY_TO?.trim() || null,
 };
