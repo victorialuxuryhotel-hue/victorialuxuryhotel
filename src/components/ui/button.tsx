@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils/cn";
 import { Spinner } from "./feedback";
+import { FormPending } from "./form-pending";
 
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -72,7 +73,7 @@ type ButtonProps = ComponentProps<"button"> & { variant?: Variant; size?: Size; 
 export function Button({ variant, size, pending, className, children, disabled, type = "button", ...rest }: ButtonProps) {
   return (
     <button type={type} className={buttonStyles({ variant, size, className })} disabled={disabled || pending} aria-busy={pending || undefined} {...rest}>
-      {pending ? <Spinner className="size-4" label="Working" /> : null}
+      {pending ? <Spinner className="size-4" label="Working" /> : type === "submit" && pending === undefined ? <FormPending /> : null}
       {children}
     </button>
   );

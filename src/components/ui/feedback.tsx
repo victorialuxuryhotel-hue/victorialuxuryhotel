@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
-export function Spinner({ className, label = "Loading" }: { className?: string; label?: string }) {
+export function Spinner({ className, label = "Loading", ...rest }: { className?: string; label?: string; "data-form-pending"?: string }) {
   return (
-    <span role="status" aria-label={label} className={cn("inline-block size-5 animate-spin rounded-full border-2 border-current border-r-transparent", className)} />
+    <span role="status" aria-label={label} {...rest} className={cn("inline-block size-5 animate-spin rounded-full border-2 border-current border-r-transparent", className)} />
   );
 }
 
