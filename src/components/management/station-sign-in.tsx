@@ -2,7 +2,6 @@
 
 import { Logo } from "@/components/brand/logo";
 import { Delete } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { signInWithPin } from "@/server/station";
 import { cn } from "@/lib/utils/cn";
@@ -17,14 +16,14 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("");
 
-function Avatar({ name, size = "sm", picked = false }: { name: string; size?: "sm" | "lg"; picked?: boolean }) {
+function Avatar({ name, size = "sm", picked = false, muted = false }: { name: string; size?: "sm" | "lg"; picked?: boolean; muted?: boolean }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-bold text-navy-950",
-        size === "lg" ? "size-12 text-base" : "size-[34px] text-[13px]",
-        picked ? "bg-[#e4a92b]" : "bg-[#e8eefb]",
+        "flex shrink-0 items-center justify-center rounded-full font-bold",
+        size === "lg" ? "size-12 text-base" : "size-10 text-sm",
+        muted ? "bg-white/10 text-[#cfd6f0]" : picked ? "bg-[#e4a92b] text-navy-950" : "bg-[#e8eefb] text-navy-950",
       )}
     >
       {initials(name)}
@@ -114,40 +113,46 @@ export function StationSignIn({ stationName, roster, onSignedIn }: { stationName
   const prompt = step === "pin" ? `${first}, enter your PIN` : step === "new" ? "Choose your own PIN" : "Enter your new PIN again";
 
   return (
-    <div className="flex min-h-full w-full flex-col items-center justify-center gap-10 bg-navy-950 p-6 tabular-nums lg:flex-row lg:gap-14">
-      <div className="flex w-full max-w-[460px] flex-col gap-4">
-        <Logo onDark className="w-24 rounded-xl p-2" />
-        <p className="font-brand text-[30px] text-white">{stationName}</p>
+    <div className="flex min-h-full w-full flex-col items-center justify-center gap-10 bg-navy-950 px-4 py-10 tabular-nums sm:p-10 lg:flex-row lg:gap-16">
+      <div className="flex w-full max-w-[560px] flex-col items-center gap-4 text-center">
+        <Logo onDark className="w-20 rounded-xl p-2 sm:w-24" />
+        <p className="font-brand text-3xl text-white sm:text-4xl">{stationName}</p>
         <p className="text-[15px] text-[#cfd6f0]">Locked. Tap your name to start.</p>
         {roster.length ? (
-          <ul className="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="mt-2 flex w-full flex-wrap justify-center gap-3">
             {roster.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="w-[calc(50%-6px)] sm:w-40">
                 <button
                   type="button"
                   onClick={() => reset(p)}
                   disabled={!p.hasPin}
                   aria-pressed={picked?.id === p.id}
                   className={cn(
-                    "flex h-full min-h-[84px] w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-white px-2 py-2.5 text-center disabled:opacity-60",
-                    picked?.id === p.id ? "border-2 border-[#021c6c]" : "border border-[#e4e0d6]",
+                    "flex h-full min-h-24 w-full flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center transition-colors",
+                    !p.hasPin
+                      ? "cursor-not-allowed border border-dashed border-white/20 bg-white/[0.04]"
+                      : picked?.id === p.id
+                        ? "border-2 border-[#e4a92b] bg-white"
+                        : "border border-[#e4e0d6] bg-white hover:border-[#021c6c]",
                   )}
                 >
-                  <Avatar name={p.fullName} picked={picked?.id === p.id} />
-                  <span className="text-sm font-semibold text-[#171b24]">{p.fullName}</span>
-                  {!p.hasPin ? <span className="text-[11px] text-ink-500">No PIN yet</span> : p.lockedMinutes ? <span className="text-[11px] text-danger-700">Locked {p.lockedMinutes} min</span> : null}
+                  <Avatar name={p.fullName} picked={picked?.id === p.id} muted={!p.hasPin} />
+                  <span className={cn("text-sm font-semibold leading-snug", p.hasPin ? "text-[#171b24]" : "text-white/85")}>{p.fullName}</span>
+                  {!p.hasPin ? <span className="text-xs text-[#cfd6f0]/80">No PIN yet</span> : p.lockedMinutes ? <span className="text-xs text-danger-700">Locked {p.lockedMinutes} min</span> : null}
                 </button>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="rounded-xl bg-white/10 p-4 text-sm text-[#cfd6f0]">Nobody can sign in here yet. The owner gives each person a PIN in Staff &amp; access.</p>
-        )}
-        <Link href="/login" className="w-fit text-sm text-[#f4d88c] hover:text-white">Manager sign-in</Link>
+        ) : null}
+        {!roster.some((p) => p.hasPin) ? (
+          <p className="mt-2 w-full rounded-xl bg-white/10 p-4 text-sm text-[#cfd6f0]">
+            Nobody can sign in here yet. The owner gives each person a PIN in Staff &amp; access, from a phone or another computer.
+          </p>
+        ) : null}
       </div>
 
       {picked ? (
-        <div className="flex w-full max-w-[380px] flex-col items-center gap-[18px] rounded-2xl bg-white p-7">
+        <div className="flex w-full max-w-[380px] flex-col items-center gap-[18px] rounded-2xl bg-white p-6 sm:p-7">
           <Avatar name={picked.fullName} size="lg" picked />
           <p className="text-xl font-bold text-[#171b24]" id="pin-prompt">{prompt}</p>
           <div className="flex gap-3.5" aria-hidden>

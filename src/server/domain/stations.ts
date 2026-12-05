@@ -10,11 +10,12 @@ import { AppError } from "@/lib/errors";
 import { activity, all, first, requireRole, uuid, writeBatch, type Actor, type Db } from "../db";
 import { ROLE } from "./admin";
 
+/** "bar" is from before the restaurant and bar shared one till; new tills are "restaurant". */
 export type StationType = "desk" | "restaurant" | "bar" | "office";
 export type Station = { id: string; name: string; type: StationType };
 export type SessionStaff = { id: string; fullName: string; email: string; role: StaffRole; mustChange: boolean; startedAt?: string };
 
-export const STATION_TYPES: Record<StationType, string> = { desk: "Front desk", restaurant: "Restaurant till", bar: "Bar till", office: "Office" };
+export const STATION_TYPES: Record<StationType, string> = { desk: "Front desk", restaurant: "Restaurant & bar till", bar: "Restaurant & bar till", office: "Office" };
 
 /** Who a station lists: tills show restaurant & bar staff and their manager; the desk shows front desk and above. */
 export const STATION_ROLES: Record<StationType, readonly StaffRole[]> = {
