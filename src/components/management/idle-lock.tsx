@@ -142,8 +142,8 @@ export function IdleLock({ name, roleLabel, minutes }: { name: string; roleLabel
           Signed in as <span className="font-medium text-ink-900">{name}</span> ({roleLabel})
         </p>
         <div className="mt-8 grid grid-cols-2 gap-3">
-          <Button size="lg" autoFocus onClick={() => setLocked(false)} className="min-w-0 truncate">Continue as {name.split(" ")[0]}</Button>
-          <Button size="lg" variant="secondary" onClick={() => signOut({ redirectUrl: "/login" })} className="min-w-0">Switch user</Button>
+          <Button size="lg" autoFocus onClick={() => setLocked(false)} className="w-full min-w-0">Continue</Button>
+          <Button size="lg" variant="secondary" onClick={() => signOut({ redirectUrl: "/login" })} className="w-full min-w-0">Switch user</Button>
         </div>
       </div>
     </div>
