@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { cn } from "@/lib/utils/cn";
 import { RoomQuickActions } from "./room-actions";
@@ -24,7 +24,33 @@ export function RoomTile({
 }) {
   const [open, setOpen] = useState<null | "sheet" | "left" | "right">(null);
   const tile = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const close = () => setOpen(null);
+
+  // The pop-up closes on a click anywhere else (another room included), on Escape, and once the room's state changes.
+  const popup = open === "left" || open === "right";
+  useEffect(() => {
+    if (!popup) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(null);
+      tile.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [popup]);
+  const [seen, setSeen] = useState(`${room.readiness}|${room.maintenance}`);
+  if (seen !== `${room.readiness}|${room.maintenance}`) {
+    setSeen(`${room.readiness}|${room.maintenance}`);
+    setOpen(null);
+  }
 
   function toggle() {
     if (open) return close();
@@ -36,7 +62,7 @@ export function RoomTile({
   const actions = <RoomQuickActions roomId={room.id} readiness={room.readiness} maintenance={room.maintenance} large={open === "sheet"} />;
 
   return (
-    <div className="relative h-full">
+    <div ref={box} className="relative h-full">
       <div className={cn(className, open && open !== "sheet" && "ring-2 ring-navy-600/30")}>
         <button
           ref={tile}
@@ -50,7 +76,7 @@ export function RoomTile({
         </button>
         {footer}
       </div>
-      {open === "left" || open === "right" ? (
+      {popup ? (
         <div className={cn("absolute top-full z-20 mt-1 w-60 rounded-xl border border-hairline bg-white p-3 shadow-[0_12px_32px_rgba(11,31,92,.18)]", open === "left" ? "left-0" : "right-0")}>
           <p className="mb-2 text-xs font-semibold text-[#5b6372]">Room {room.number}</p>
           {actions}

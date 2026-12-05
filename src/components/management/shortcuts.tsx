@@ -39,8 +39,18 @@ export function Shortcuts({ lock = false }: { lock?: boolean }) {
         }
       }
     };
+    // A click anywhere else closes an open popover (Help, Cancel booking), so only one is ever open.
+    const onDown = (e: PointerEvent) => {
+      document.querySelectorAll<HTMLDetailsElement>("details[data-popover][open]").forEach((d) => {
+        if (!d.contains(e.target as Node)) d.open = false;
+      });
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [lock]);
   return null;
 }
