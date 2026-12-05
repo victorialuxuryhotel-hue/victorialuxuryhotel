@@ -53,10 +53,10 @@ export function RevokeStationButton({ id, name }: { id: string; name: string }) 
   const [sure, setSure] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  if (!sure) return <Button variant="ghost" size="sm" onClick={() => setSure(true)}>Revoke</Button>;
+  if (!sure) return <Button variant="ghost" size="sm" onClick={() => setSure(true)}>Remove</Button>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <span className="text-sm text-ink-700">Sign everyone out of {name} for good?</span>
+      <span className="text-sm text-ink-700">Remove {name}? Whoever is signed in there is signed out, and the computer goes back to the normal sign-in page.</span>
       <Button
         variant="danger"
         size="sm"
@@ -68,7 +68,7 @@ export function RevokeStationButton({ id, name }: { id: string; name: string }) 
           if (!r.ok) setError(r.message);
         }}
       >
-        Revoke
+        Remove
       </Button>
       <Button variant="ghost" size="sm" onClick={() => setSure(false)}>Keep</Button>
       {error ? <span role="alert" className="text-sm text-danger-700">{error}</span> : null}

@@ -43,7 +43,7 @@ const tokens: Record<string, [ErrorCode, string]> = {
   refund_decided: ["CONFLICT", "That refund has already been decided."],
   bill_fixed: ["CONFLICT", "A bill can't be changed once issued. Cancel it and make a new one."],
   pay_link_fixed: ["CONFLICT", "That payment link can't be changed. Cancel it and send a new one."],
-  station_fixed: ["CONFLICT", "A station can't be changed once set up. Revoke it and set up the computer again."],
+  station_fixed: ["CONFLICT", "A station can't be changed once set up. Remove it and set up the computer again."],
   session_ended: ["CONFLICT", "That sign-in has already ended. Tap your name to start again."],
   card_photos_full: ["CONFLICT", "This place holds up to 4 photos. Remove one first."],
   change_needs_approval: ["FORBIDDEN", "Only the General Manager or the Owner can apply a change before it's paid, and they must give a reason."],
