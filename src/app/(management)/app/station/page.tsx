@@ -33,7 +33,7 @@ async function Stations() {
       <section className="max-w-2xl rounded-card border border-hairline bg-white p-5">
         <h2 className="text-lg font-semibold text-ink-900">Shared station</h2>
         <p className="mt-1 text-sm text-ink-600">
-          This computer is <strong className="font-medium text-ink-900">{staff.station.name}</strong> ({STATION_TYPES[staff.station.type]}). Staff sign in with their name and PIN. Only the owner can revoke it.
+          This computer is <strong className="font-medium text-ink-900">{staff.station.name}</strong> ({STATION_TYPES[staff.station.type]}). Staff sign in with their name and PIN. Only the owner can remove it.
         </p>
       </section>
     );
@@ -60,7 +60,7 @@ async function Stations() {
                 {stations.map((s) => (
                   <tr key={s.id} className={s.revoked_at ? "text-ink-500" : undefined}>
                     <td className="px-4 py-3"><span className="font-medium text-ink-900">{s.name}</span> · {STATION_TYPES[s.type]}</td>
-                    <td className="px-4 py-3">{s.revoked_at ? `Revoked ${formatDateTime(s.revoked_at)}` : (s.signed_in ?? "Locked")}</td>
+                    <td className="px-4 py-3">{s.revoked_at ? `Removed ${formatDateTime(s.revoked_at)}` : (s.signed_in ?? "Locked")}</td>
                     <td className="px-4 py-3">{formatDateTime(s.created_at)}{s.created_by_name ? ` · ${s.created_by_name}` : ""}</td>
                     <td className="px-4 py-3 text-right">{owner && !s.revoked_at ? <RevokeStationButton id={s.id} name={s.name} /> : null}</td>
                   </tr>
