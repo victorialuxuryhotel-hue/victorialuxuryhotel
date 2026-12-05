@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -251,7 +252,7 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
           </dl>
           {owes ? (
             <div className="space-y-3 rounded-lg border border-[#f3d28a] bg-[#fff4dc] p-4">
-              <a href={`/app/payments/record?reservation=${reservationId}`} className={buttonStyles({ variant: "secondary" })}>Take payment · {formatNaira(s.balanceKobo)}</a>
+              <Link href={`/app/payments/record?reservation=${reservationId}`} className={buttonStyles({ variant: "secondary" })}>Take payment · {formatNaira(s.balanceKobo)}</Link>
               {canLeaveOwing ? (
                 <Field label="Or leave it owing: why?" htmlFor="owing" hint="Shows under Owed until it's paid.">
                   <Input id="owing" value={owingReason} onChange={(e) => setOwingReason(e.target.value)} maxLength={300} className="w-full" placeholder="e.g. Company pays by Friday" />

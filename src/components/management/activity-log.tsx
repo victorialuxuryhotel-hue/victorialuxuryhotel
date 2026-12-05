@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Check, Download } from "lucide-react";
 import { AutoSubmitSelect } from "@/components/ui/auto-submit-select";
@@ -89,7 +90,7 @@ export function ActivityLog({ p, rows, total, people, today, size }: {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <form action="/app/reports" className="sm:w-64">
+        <Form action="/app/reports" className="sm:w-64">
           <input type="hidden" name="tab" value="activity" />
           {p.range !== "today" ? <input type="hidden" name="range" value={p.range} /> : null}
           {p.cat !== "all" ? <input type="hidden" name="cat" value={p.cat} /> : null}
@@ -100,7 +101,7 @@ export function ActivityLog({ p, rows, total, people, today, size }: {
             {people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </AutoSubmitSelect>
           <noscript><button type="submit" className={buttonStyles({ variant: "secondary", className: "mt-2" })}>Apply</button></noscript>
-        </form>
+        </Form>
         <Link
           href={activityHref(p, { routine: !p.routine })}
           role="switch"

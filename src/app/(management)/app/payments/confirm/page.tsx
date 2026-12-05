@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AccessDenied } from "@/components/management/access-denied";
 import { PageHeader } from "@/components/management/page-header";
 import { CloseIssueForm, ConfirmButtons } from "@/components/management/payment-checks";
-import { Tabs } from "@/components/management/toolbar";
+import { TabNav, type TabItem } from "@/components/ui/tab-nav";
 import { Section } from "@/components/ui/card";
 import { EmptyState, LoadingState } from "@/components/ui/feedback";
 import { can, canAny } from "@/lib/auth/permissions";
@@ -57,6 +57,12 @@ function PaymentRows({ rows, last, lastHeading }: { rows: ToConfirm[]; last: (r:
   );
 }
 
+const confirmTabs = (waiting?: number): TabItem[] => [
+  { value: "to_confirm", label: waiting === undefined ? "To confirm" : `To confirm · ${waiting}`, href: "/app/payments/confirm" },
+  { value: "matched", label: "Matched", href: "/app/payments/confirm?tab=matched" },
+  { value: "not_found", label: "Not found", href: "/app/payments/confirm?tab=not_found" },
+];
+
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const staff = await requireStaff();
   if (!canAny(staff.role, ["payments.approve", "reports.view"])) return <AccessDenied />;
@@ -71,9 +77,9 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   ]);
   const canConfirm = can(staff.role, "payments.approve");
   const total = rows.reduce((t, r) => t + r.amount_kobo, 0);
-  const href = (t: Tab) => (t === "to_confirm" ? "/app/payments/confirm" : `/app/payments/confirm?tab=${t}`);
   return (
     <div className="space-y-3.5 px-4 py-5 lg:px-7">
+      <TabNav label="Payments to confirm" items={confirmTabs(rows.length)} current={tab} />
       <p className="rounded-[10px] bg-[#e8eefb] px-4 py-3 text-sm text-navy-800">
         Check each one in the bank app or the POS terminal report, never on the customer&apos;s phone. Your check is saved with your name and can&apos;t be changed.
         {canConfirm ? "" : " Only the General Manager or the Owner confirms them."}
@@ -105,15 +111,6 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           </ul>
         </Section>
       ) : null}
-
-      <Tabs
-        inset={false}
-        items={[
-          { label: `To confirm · ${rows.length}`, href: href("to_confirm"), active: tab === "to_confirm" },
-          { label: "Matched", href: href("matched"), active: tab === "matched" },
-          { label: "Not found", href: href("not_found"), active: tab === "not_found" },
-        ]}
-      />
 
       {tab === "to_confirm" ? (
         <Section title="Waiting for a check" count={rows.length} action={rows.length ? <span className="text-sm font-semibold tabular-nums text-ink-700">{formatNaira(total)} to check</span> : undefined}>
@@ -162,7 +159,16 @@ export default function PaymentsToConfirmPage(props: PageProps<"/app/payments/co
   return (
     <>
       <PageHeader title="Payments to confirm" description="Transfers and POS payments to check against the bank" />
-      <Suspense fallback={<LoadingState />}><Content searchParams={props.searchParams} /></Suspense>
+      <Suspense
+        fallback={
+          <div className="space-y-3.5 px-4 py-5 lg:px-7">
+            <TabNav label="Payments to confirm" items={confirmTabs()} param="tab" defaultValue="to_confirm" />
+            <LoadingState />
+          </div>
+        }
+      >
+        <Content searchParams={props.searchParams} />
+      </Suspense>
     </>
   );
 }

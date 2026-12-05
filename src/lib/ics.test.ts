@@ -10,7 +10,7 @@ describe("stay calendar file", () => {
     expect(ics).toContain("DTSTART:20261201T130000Z");
     expect(ics).toContain("DTEND:20261203T110000Z");
     expect(ics).toContain("UID:VL-7KQ3PM@victorialuxuryhotel.com");
-    expect(ics).toContain("LOCATION:Block XVI\\, Plot 40\\, Alagbaka GRA\\, Akure\\, Ondo State");
+    expect(ics).toContain("LOCATION:Block XVI\\, Plot 1\\, Alagbaka GRA\\, Akure\\, Ondo State");
     expect(ics.split("\r\n")[0]).toBe("BEGIN:VCALENDAR");
   });
 

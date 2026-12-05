@@ -81,6 +81,22 @@
   html {
     color-scheme: light;
   }
+  /* Tailwind v4 leaves buttons with the arrow cursor: everything clickable shows the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"],
+  [role="tab"],
+  label:has(> input[type="checkbox"]:not(:disabled), > input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  /* A submit button whose form is being sent (FormPending): no second click. */
+  button:has(> [data-form-pending]) {
+    pointer-events: none;
+    opacity: 0.75;
+  }
   body {
     background-color: var(--color-ivory-50);
     color: var(--color-ink-900);

@@ -52,7 +52,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     <>
       <PageHeader
         title="Orders & receipts"
-        description="Every order. Open one to see or reprint its receipt"
+        description="Open an order to see or reprint its receipt"
         actions={viewer ? (
           <>
             <a href={`/app/sales/orders/csv?${query}&format=xlsx`} className={buttonStyles({ variant: "secondary" })}><Download className="size-4" aria-hidden /> Download (Excel)</a>
@@ -139,7 +139,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
 
 export default function OrdersPage(props: PageProps<"/app/sales/orders">) {
   return (
-    <Suspense fallback={<><PageHeader title="Orders & receipts" description="Every order. Open one to see or reprint its receipt" /><LoadingState /></>}>
+    <Suspense fallback={<><PageHeader title="Orders & receipts" description="Open an order to see or reprint its receipt" /><LoadingState /></>}>
       <Content searchParams={props.searchParams} />
     </Suspense>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SignOutButton, useSignIn } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form";
+import { PasswordInput } from "@/components/ui/password-input";
 
 function safeNext(next: string | undefined) {
   return next && /^\/app(\/[\w\-/]*)?$/.test(next) ? next : "/app";
@@ -207,7 +208,7 @@ export function SignInPanel({ next }: { next?: string }) {
         <Input id="identifier" name="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
       </Field>
       <Field label="Password" htmlFor="password">
-        <Input id="password" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </Field>
       <Button type="submit" size="lg" pending={busy} className="w-full">Sign in</Button>
     </form>

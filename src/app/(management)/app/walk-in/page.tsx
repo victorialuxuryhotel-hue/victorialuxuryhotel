@@ -33,7 +33,7 @@ async function Content() {
 export default function WalkInPage() {
   return (
     <>
-      <PageHeader title="Walk-in" description="One screen from guest to checked in." />
+      <PageHeader title="Walk-in" description="Book and check in a walk-in guest" />
       <div className="px-4 py-6 lg:px-8">
         <Suspense fallback={<LoadingState />}><Content /></Suspense>
       </div>

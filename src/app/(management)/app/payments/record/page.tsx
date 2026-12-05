@@ -49,7 +49,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
 export default function RecordPaymentPage(props: PageProps<"/app/payments/record">) {
   return (
     <>
-      <PageHeader title="Take payment" description="Cash, transfer or POS received directly by the hotel." />
+      <PageHeader title="Take payment" description="Cash, transfer or POS taken at the hotel" />
       <div className="px-4 py-6 lg:px-8"><Suspense fallback={<LoadingState />}><Content searchParams={props.searchParams} /></Suspense></div>
     </>
   );

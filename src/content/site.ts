@@ -86,14 +86,14 @@ export type CategoryContent = { slug: string; name: string; summary: string } & 
 export const categories: CategoryContent[] = [
   { slug: "standard", name: "Standard", summary: "Comfortable, well-appointed rooms for a restful stay.", alt: "Standard room", shot: "Morning light across a crisply made bed, breakfast tray, curtains half open. Fresh, restful, good value." },
   { slug: "deluxe", name: "Deluxe", summary: "More room to relax, for guests who want a little extra.", alt: "Deluxe room", shot: "Late afternoon: robe on the bed, slippers, book and a coffee by the window seat. A little extra indulgence." },
-  { slug: "suite", name: "Suite", summary: "Generous space for a stay that feels truly special.", alt: "Suite", shot: "The living area from the doorway, lamps on, flowers on the table, bedroom glimpsed beyond. Space to spread out." },
+  { slug: "suite", name: "Superior Suite", summary: "Generous space for a stay that feels truly special.", alt: "Superior Suite", shot: "The living area from the doorway, lamps on, flowers on the table, bedroom glimpsed beyond. Space to spread out." },
   { slug: "apartment", name: "Apartment", summary: "Self-contained living for families and long stays.", alt: "Apartment", shot: "Family life: kitchen set for a meal, sitting area with cushions and throws. Feels like a home, with hotel service." },
 ];
 
 export const gallery: Array<{ group: string } & Photo> = [
   { group: "Rooms", alt: "Standard room", shot: "Morning light across a crisply made bed, breakfast tray, curtains half open. Fresh, restful, good value." },
   { group: "Rooms", alt: "Deluxe room", shot: "Late afternoon: robe on the bed, slippers, book and a coffee by the window seat. A little extra indulgence." },
-  { group: "Rooms", alt: "Suite", shot: "The living area from the doorway, lamps on, flowers on the table, bedroom glimpsed beyond. Space to spread out." },
+  { group: "Rooms", alt: "Superior Suite", shot: "The living area from the doorway, lamps on, flowers on the table, bedroom glimpsed beyond. Space to spread out." },
   { group: "Rooms", alt: "Apartment", shot: "Family life: kitchen set for a meal, sitting area with cushions and throws. Feels like a home, with hotel service." },
   { group: "Pool & spa", alt: "Indoor pool" },
   { group: "Pool & spa", alt: "Spa heated room" },

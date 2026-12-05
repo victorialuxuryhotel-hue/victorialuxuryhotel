@@ -2,7 +2,7 @@ export const hotel = {
   name: "Victoria Luxury Hotel and Apartment",
   shortName: "Victoria Luxury Hotel",
   address: {
-    line1: "Block XVI, Plot 40, Alagbaka GRA",
+    line1: "Block XVI, Plot 1, Alagbaka GRA",
     city: "Akure",
     state: "Ondo State",
     country: "Nigeria",

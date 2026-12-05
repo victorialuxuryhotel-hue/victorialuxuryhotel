@@ -81,7 +81,7 @@ export function BookingRulesForm({ rules }: { rules: BookingRules }) {
         </Field>
       </RuleRow>
       <RuleRow title="VAT" description="Stays off until the hotel's TIN is entered">
-        <Field label="TIN" htmlFor="tin" hint="Needed before VAT can show. Printed on receipts and bills when VAT is shown." error={err("taxId")}>
+        <Field label="TIN" htmlFor="tin" hint="Needed for VAT. Printed on receipts and bills." error={err("taxId")}>
           <Input id="tin" name="taxId" defaultValue={rules.taxId ?? ""} maxLength={30} autoComplete="off" className="w-56" />
         </Field>
         <Field label="VAT rate" htmlFor="vat" hint="Used only when VAT is shown on receipts." error={err("vatRatePct")}>

@@ -36,7 +36,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const sortLabel = GUEST_SORTS.find(([s]) => s === sort)![1];
   return (
     <div className="space-y-3.5">
-      <ListToolbar placeholder="Name, phone or email" defaultQuery={term} hidden={sortParam ? { sort: sortParam } : undefined} />
+      <ListToolbar action="/app/guests" placeholder="Name, phone or email" defaultQuery={term} hidden={sortParam ? { sort: sortParam } : undefined} />
       <Section
         title="Guests"
         count={page === 1 && fetched.length <= PAGE_SIZE ? guests.length : undefined}

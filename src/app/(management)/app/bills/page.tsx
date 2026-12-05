@@ -69,7 +69,7 @@ async function Content() {
 export default function BillsPage() {
   return (
     <>
-      <PageHeader title="Company bills" description="Bills a company pays before arrival. Not receipts." />
+      <PageHeader title="Company bills" description="Bills a company pays before arrival" />
       <Suspense fallback={<LoadingState />}><Content /></Suspense>
     </>
   );

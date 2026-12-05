@@ -1,3 +1,4 @@
+import Form from "next/form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,6 +15,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, LoadingState } from "@/components/ui/feedback";
+import { TabNav, type TabItem } from "@/components/ui/tab-nav";
 import { can, canAny } from "@/lib/auth/permissions";
 import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -38,23 +40,16 @@ const METHODS: [Bucket, string][] = [["cash", "Cash"], ["transfer", "Transfer"],
 const DEPARTMENTS: [Department | null, string][] = [[null, "All departments"], ["rooms", "Rooms"], ["restaurant", "Restaurant"], ["bar", "Bar"], ["hall", "Conference hall"]];
 const deptQuery = (d: Department | null) => (d ? `&dept=${d}` : "");
 
-/** Link tabs: Money | Occupancy | Activity (each its own address). */
-function ReportTabs({ items }: { items: { label: string; href: string; active: boolean }[] }) {
-  return (
-    <nav aria-label="Reports" className="mx-4 mt-4 flex gap-6 overflow-x-auto border-b border-hairline lg:mx-8">
-      {items.map((t) => (
-        <Link
-          key={t.label}
-          href={t.href}
-          aria-current={t.active ? "page" : undefined}
-          className={cn("-mb-px shrink-0 border-b-[3px] px-0.5 pb-2.5 text-[15px] font-semibold whitespace-nowrap", t.active ? "border-navy-900 text-ink-900" : "border-transparent text-ink-500 hover:text-ink-900")}
-        >
-          {t.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
+/** Money | Occupancy | Activity, each its own address. */
+const reportTabs = (rangeQuery: string | null, activity: boolean): TabItem[] => {
+  const r = rangeQuery ? `&range=${rangeQuery}` : "";
+  return [
+    { value: "money", label: "Money", href: `/app/reports?tab=money${r}` },
+    { value: "occupancy", label: "Occupancy", href: `/app/reports?tab=occupancy${r}` },
+    ...(activity ? [{ value: "activity", label: "Activity", href: "/app/reports?tab=activity" }] : []),
+  ];
+};
+const TAB_BAR = "mx-4 mt-4 lg:mx-8";
 
 /**
  * The period as a segmented control (design R303), an earlier month, the department and Export to Excel in
@@ -79,31 +74,31 @@ function Controls({ tab, range, dept, hotelOnly, pick }: { tab: Tab; range: Repo
         </Link>
       </nav>
       {months.length ? (
-        <form action="/app/reports">
+        <Form action="/app/reports">
           <input type="hidden" name="tab" value={tab} />
           {dept ? <input type="hidden" name="dept" value={dept} /> : null}
           <AutoSubmitSelect name="range" defaultValue={range && months.includes(range) ? range : ""} aria-label="Earlier month" className="w-48">
             <option value="" disabled>Earlier month…</option>
             {months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </AutoSubmitSelect>
-        </form>
+        </Form>
       ) : null}
       <span className="flex-1" />
       {tab === "money" && range && !hotelOnly ? (
-        <form action="/app/reports">
+        <Form action="/app/reports">
           <input type="hidden" name="tab" value="money" />
           <input type="hidden" name="range" value={range} />
           <AutoSubmitSelect name="dept" defaultValue={dept ?? ""} aria-label="Department" className="w-48">
             {DEPARTMENTS.map(([d, label]) => <option key={label} value={d ?? ""}>{label}</option>)}
           </AutoSubmitSelect>
-        </form>
+        </Form>
       ) : null}
       {tab === "money" && range ? (
         <a href={`/app/reports/income-csv?range=${range}${deptQuery(dept)}&format=xlsx`} className={buttonStyles({ variant: "secondary" })}>Export to Excel</a>
       ) : null}
     </div>
     {pick ? (
-      <form action="/app/reports" className="flex flex-wrap items-end gap-3">
+      <Form action="/app/reports" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="tab" value={tab} />
         <input type="hidden" name="range" value="pick" />
         {dept ? <input type="hidden" name="dept" value={dept} /> : null}
@@ -116,7 +111,7 @@ function Controls({ tab, range, dept, hotelOnly, pick }: { tab: Tab; range: Repo
         <Button type="submit">Show</Button>
         <p className="w-full text-[13px] text-ink-500 sm:w-auto sm:self-center">Up to {MAX_PICKED_DAYS} days, ending today at the latest.</p>
         {pick.error ? <div className="w-full"><FormMessage>{pick.error}</FormMessage></div> : null}
-      </form>
+      </Form>
     ) : null}
     </div>
   );
@@ -395,13 +390,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageHeader title="Reports" description="Money, occupancy and staff activity" />
-      <ReportTabs
-        items={[
-          { label: "Money", href: `/app/reports?tab=money&range=${rangeQuery}`, active: tab === "money" },
-          { label: "Occupancy", href: `/app/reports?tab=occupancy&range=${rangeQuery}`, active: tab === "occupancy" },
-          ...(can(staff.role, "activity.view") ? [{ label: "Activity", href: "/app/reports?tab=activity", active: tab === "activity" }] : []),
-        ]}
-      />
+      <TabNav label="Reports" items={reportTabs(rangeQuery, can(staff.role, "activity.view"))} current={tab} className={TAB_BAR} />
       <div className="space-y-4 px-4 py-4 lg:px-8">
         {tab === "activity" ? (
           can(staff.role, "activity.view") ? (
@@ -428,7 +417,15 @@ async function Content({ searchParams }: { searchParams: SP }) {
 
 export default function ReportsPage(props: PageProps<"/app/reports">) {
   return (
-    <Suspense fallback={<><PageHeader title="Reports" description="Money, occupancy and staff activity" /><LoadingState /></>}>
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Reports" description="Money, occupancy and staff activity" />
+          <TabNav label="Reports" items={reportTabs(null, false)} param="tab" defaultValue="money" className={TAB_BAR} />
+          <LoadingState />
+        </>
+      }
+    >
       <Content searchParams={props.searchParams} />
     </Suspense>
   );
