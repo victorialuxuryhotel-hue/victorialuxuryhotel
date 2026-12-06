@@ -6,7 +6,7 @@ export async function alert(event: string, message: string, context: Record<stri
   const url = process.env.ALERT_WEBHOOK_URL;
   if (!url) return;
   try {
-    const text = `⚠️ Victoria Hotel: ${message}${context.reference ? ` (${context.reference})` : ""}`;
+    const text = `Victoria Hotel alert: ${message}${context.reference ? ` (${context.reference})` : ""}`;
     await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

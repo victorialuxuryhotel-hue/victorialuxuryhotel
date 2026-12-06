@@ -1,4 +1,5 @@
 import { roomBoardState, type RoomBoardState } from "@/domain/status";
+import { Check } from "lucide-react";
 import type { RoomTile } from "@/domain/views";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -37,12 +38,12 @@ export function RoomStateChips({ rooms, active, hrefFor }: { rooms: RoomTile[]; 
     );
   return (
     <nav aria-label="Filter rooms" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
-      <a href={hrefFor()} aria-current={!active ? "page" : undefined} className={chip(!active)}>{!active ? <span aria-hidden>✓</span> : null}All · {rooms.length}</a>
+      <a href={hrefFor()} aria-current={!active ? "page" : undefined} className={chip(!active)}>{!active ? <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden /> : null}All · {rooms.length}</a>
       {(Object.keys(roomBoardState) as RoomBoardState[]).map((s) => {
         const n = rooms.filter((r) => r.state === s).length;
         return n ? (
           <a key={s} href={hrefFor(s)} aria-current={active === s ? "page" : undefined} className={chip(active === s)}>
-            {active === s ? <span aria-hidden>✓</span> : null}
+            {active === s ? <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden /> : null}
             {roomBoardState[s].label} · {n}
           </a>
         ) : null;

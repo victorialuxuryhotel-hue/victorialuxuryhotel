@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { dropdownButton } from "@/components/ui/form";
 import { Menu, MenuChevron, MenuItem, MenuSeparator, menuItemClass } from "@/components/ui/menu";
 import { cn } from "@/lib/utils/cn";
@@ -47,7 +48,7 @@ export function FilterMultiMenu({ name, label, values, options }: { name: string
               onClick={() => toggle(v)}
               className={cn(menuItemClass, on ? "bg-[#e8eefb] text-navy-800 hover:bg-[#dfe7f9]" : "text-ink-900")}
             >
-              <span aria-hidden className={cn("inline-block w-4", on ? "" : "invisible")}>✓</span>
+              <Check aria-hidden strokeWidth={2.5} className={cn("size-4 shrink-0", on ? "" : "invisible")} />
               {l}
             </button>
           );

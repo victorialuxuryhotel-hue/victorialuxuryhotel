@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
@@ -147,7 +147,7 @@ export function MenuItem({ children, hint, onSelect, href, tone, selected, disab
   if (href && !disabled) {
     return (
       <Link role="menuitem" href={href} onClick={close} className={className}>
-        <Body hint={hint}>{selected ? "✓ " : null}{children}</Body>
+        <Body hint={hint}>{selected ? <Check className="mr-1.5 inline size-4 -translate-y-px" strokeWidth={2.5} aria-hidden /> : null}{children}</Body>
       </Link>
     );
   }
@@ -164,7 +164,7 @@ export function MenuItem({ children, hint, onSelect, href, tone, selected, disab
       }}
       className={className}
     >
-      <Body hint={hint}>{selected ? "✓ " : null}{children}</Body>
+      <Body hint={hint}>{selected ? <Check className="mr-1.5 inline size-4 -translate-y-px" strokeWidth={2.5} aria-hidden /> : null}{children}</Body>
     </button>
   );
 }

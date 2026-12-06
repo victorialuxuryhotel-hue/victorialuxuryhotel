@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 // Design R1, "three controls, three jobs": Segmented for one choice of 2–4 that changes the form, Tabs to
@@ -71,7 +72,7 @@ export function Chip({ on, onClick, children, className }: { on: boolean; onClic
         className,
       )}
     >
-      {on ? <span aria-hidden>✓</span> : null}
+      {on ? <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden /> : null}
       {children}
     </button>
   );
