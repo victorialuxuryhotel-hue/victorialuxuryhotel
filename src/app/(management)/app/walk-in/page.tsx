@@ -24,10 +24,10 @@ async function Content() {
       "SELECT id, name, nightly_rate_kobo AS rateKobo, max_occupancy AS maxOccupancy FROM room_categories WHERE is_active = 1 ORDER BY sort_order, nightly_rate_kobo",
     ),
     paymentSettings(db),
-    first<{ h: number }>(db, "SELECT walkin_hold_hours AS h FROM hotel_settings WHERE id = 1"),
+    first<{ m: number }>(db, "SELECT walkin_hold_minutes AS m FROM hotel_settings WHERE id = 1"),
     availabilityForStay(db, actorOf(staff), night, addDays(night, 1)),
   ]);
-  return <WalkIn types={types} tonight={night} holdHours={hold?.h ?? 6} pay={pay} initial={initial} />;
+  return <WalkIn types={types} tonight={night} holdMinutes={hold?.m ?? 30} pay={pay} initial={initial} />;
 }
 
 export default function WalkInPage() {

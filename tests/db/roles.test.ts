@@ -40,7 +40,7 @@ describe("hotel manager", () => {
     const hm = await staffAs("hotel_manager");
     const c = await makeCategory(1);
     await saveCategory(db, hm, { name: `HM ${rand()}`, slug: `hm-${rand()}`, shortDescription: null, description: null, amenities: [], nightlyRateKobo: 4_000_000, maxOccupancy: 2, sortOrder: 0, isActive: true });
-    await updateBookingRules(db, hm, { checkInTime: "14:00", checkOutTime: "12:00", websiteHoldMinutes: 30, staffHoldHours: 24, cancellationPolicy: null, freeCancelHours: 24, lateCancelFeePct: 50, vatRatePct: 750 });
+    await updateBookingRules(db, hm, { checkInTime: "14:00", checkOutTime: "12:00", websiteHoldMinutes: 30, walkinHoldMinutes: 30, staffHoldHours: 24, cancellationPolicy: null, freeCancelHours: 24, lateCancelFeePct: 50, vatRatePct: 750 });
     const held = await insertReservation({ categoryId: c.id, checkIn: day(40), checkOut: day(41), status: "pending_payment" });
     await overridePaymentRequirement(db, hm, held, "extend", "Guest sending transfer tomorrow");
   });

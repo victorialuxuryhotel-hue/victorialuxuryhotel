@@ -11,11 +11,11 @@ import { managerToAsk, ROLE, type StaffRecord } from "../domain/admin";
 export async function getBookingRules(): Promise<BookingRules> {
   await authorizeRead(["reservations.manage", "payments.record", "reports.view", "settings.manage"]);
   const data = await first<{
-    check_in_time: string; check_out_time: string; website_hold_minutes: number; staff_hold_hours: number; cancellation_policy: string | null;
+    check_in_time: string; check_out_time: string; website_hold_minutes: number; walkin_hold_minutes: number; staff_hold_hours: number; cancellation_policy: string | null;
     free_cancel_hours: number; late_cancel_fee_pct: number; vat_rate_bp: number; vat_on_receipts: number; tax_id: string | null;
   }>(
     await getDb(),
-    `SELECT check_in_time, check_out_time, website_hold_minutes, staff_hold_hours, cancellation_policy,
+    `SELECT check_in_time, check_out_time, website_hold_minutes, walkin_hold_minutes, staff_hold_hours, cancellation_policy,
             free_cancel_hours, late_cancel_fee_pct, vat_rate_bp, vat_on_receipts, tax_id FROM hotel_settings WHERE id = 1`,
   );
   if (!data) throw new Error("Could not load hotel settings");
@@ -23,6 +23,7 @@ export async function getBookingRules(): Promise<BookingRules> {
     checkInTime: data.check_in_time,
     checkOutTime: data.check_out_time,
     websiteHoldMinutes: data.website_hold_minutes,
+    walkinHoldMinutes: data.walkin_hold_minutes,
     staffHoldHours: data.staff_hold_hours,
     cancellationPolicy: data.cancellation_policy,
     freeCancelHours: data.free_cancel_hours,

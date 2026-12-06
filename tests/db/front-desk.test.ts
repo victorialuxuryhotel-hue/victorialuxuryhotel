@@ -49,16 +49,16 @@ describe("walk-in", () => {
     await rejects(walkInFor(c.id, c.roomIds[0]!, { card: { ...card, rulesAccepted: false } }), /Complete the registration card/);
   });
 
-  it("save without paying: unpaid, no room, held for 6 hours", async () => {
+  it("save without paying: unpaid, no room, held for 30 minutes, like the website", async () => {
     const c = await makeCategory(1);
     const w = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null });
     expect(w.checkedIn).toBe(false);
     const r = await q1<{ status: string; room_id: string | null; hold_expires_at: string }>("SELECT status, room_id, hold_expires_at FROM reservations WHERE id = ?", w.id);
     expect(r.status).toBe("pending_payment");
     expect(r.room_id).toBeNull();
-    const hours = (Date.parse(r.hold_expires_at) - Date.now()) / 3_600_000;
-    expect(hours).toBeGreaterThan(5.9);
-    expect(hours).toBeLessThan(6.1);
+    const minutes = (Date.parse(r.hold_expires_at) - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(29);
+    expect(minutes).toBeLessThan(31);
   });
 
   it("phone numbers are stored as +234", () => {

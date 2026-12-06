@@ -8,7 +8,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/choice";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 import { addDays } from "@/lib/hotel-date";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { walkInGuest } from "@/server/front-desk";
 import { lookupGuestsByPhone, stayAvailability } from "@/server/reservations";
@@ -30,9 +30,9 @@ function Section({ n, title, children, className }: { n: number; title: string; 
 
 /**
  * Walk-in (design X1; FUNCTIONALITY.md section 4): one screen from guest to checked in. Pay and check in saves
- * everything in one go; "Save without paying" holds the room type for the walk-in hold (default 6 hours).
+ * everything in one go; "Save without paying" holds the room type for the walk-in payment window (default 30 minutes).
  */
-export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: RoomType[]; tonight: string; holdHours: number; pay: PaySettings; initial: TypeAvailability[] }) {
+export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: RoomType[]; tonight: string; holdMinutes: number; pay: PaySettings; initial: TypeAvailability[] }) {
   const router = useRouter();
   const [requestId] = useState(() => crypto.randomUUID());
   const [phone, setPhone] = useState("");
@@ -245,7 +245,7 @@ export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: Roo
             <Button size="lg" className="w-full" pending={pending} disabled={!payReady} onClick={() => send(true)}>
               {type ? `Take ${formatNaira(total)} and check in` : "Take payment and check in"}
             </Button>
-            <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdHours} hours)</Button>
+            <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdMinutes < 60 ? `${holdMinutes} min` : plural(Math.round(holdMinutes / 60), "hour")})</Button>
           </div>
         </Section>
         <div className="text-center"><Link href="/app/today" className={buttonStyles({ variant: "ghost" })}>Cancel</Link></div>
