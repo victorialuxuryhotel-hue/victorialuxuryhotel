@@ -146,7 +146,6 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
   const dupOk = useRef<HTMLInputElement>(null);
   const defaultTerminal = pay.terminals.find((t) => t.toLowerCase().includes(outlet === "bar" ? "bar" : "restaurant")) ?? pay.terminals[0] ?? "";
   const [typeName, setTypeName] = useState(false);
-  const [calc, setCalc] = useState(false);
   const [given, setGiven] = useState("");
   const [receipt, setReceipt] = useState<PosReceiptData | null>(null);
   const [alreadyPaid, setAlreadyPaid] = useState(false);
@@ -523,8 +522,6 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
               {/* type=search: the touch keyboard opens on the bar terminal. */}
               <Input type="search" inputMode="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an item…" data-till-search="" className="h-11 pl-10" />
             </label>
-            <Button variant="secondary" aria-expanded={calc} onClick={() => setCalc(!calc)}>Calculator</Button>
-            {calc ? <Calculator onClose={() => setCalc(false)} /> : null}
           </div>
           {categories.length > 1 && !finding ? (
             <Tabs
@@ -581,7 +578,10 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
           )}
         </section>
 
-        <section id="order" aria-label="This order" className="h-fit space-y-4 rounded-xl border border-hairline bg-white p-5 lg:max-h-full lg:overflow-y-auto">
+        {/* The order and, under it, the calculator. On a computer this column scrolls on its own, and Pay stays pinned
+            to the bottom of the screen while the order is longer than it. */}
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
+        <section id="order" aria-label="This order" className={cn("h-fit shrink-0 space-y-4 rounded-xl border border-hairline bg-white p-5", step === "order" && "pb-0")}>
           {step === "done" && receipt ? (
             // Slim receipt: the essentials, Print and New order. The full receipt is only for printing.
             <div className="space-y-4" role="status">
@@ -690,7 +690,7 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
             <>
               <TableOrName value={note} onChange={setNote} open={open} outlet={outlet} />
               {/* Pinned to the bottom of the order panel, so Pay is always on screen however long the order is. */}
-              <div className="sticky bottom-0 -mx-5 -mb-5 grid gap-2 border-t border-hairline bg-white px-5 pt-3 pb-5">
+              <div className="sticky bottom-0 -mx-5 grid gap-2 border-t border-hairline bg-white px-5 pt-3 pb-5">
                 {/* The one primary button on the till (R1): full width, 60px, at the foot of the order panel. */}
                 <Button size="lg" disabled={!lines.length || !online} title={online ? undefined : OFFLINE_REASON} onClick={() => setStep("pay")} className="w-full" data-pay="">
                   Take payment · <span className="tabular-nums">{formatNaira(total)}</span>
@@ -718,6 +718,8 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
           </>
           )}
         </section>
+        <Calculator />
+        </div>
       </div>
 
 
@@ -889,7 +891,7 @@ function TableOrName({ value, onChange, open, outlet }: { value: string; onChang
 }
 
 /** The till calculator (design X8): plus, minus, times, divide, clear. It saves nothing and sends nothing. */
-function Calculator({ onClose }: { onClose: () => void }) {
+function Calculator() {
   const [expr, setExpr] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const evaluate = (e: string): number | null => {
@@ -926,21 +928,19 @@ function Calculator({ onClose }: { onClose: () => void }) {
     }
   };
   const keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "C", "0", "=", "+"];
-  // A physical keyboard too: digits, + - * / (or x), Enter or =, Backspace, Delete or C to clear, Escape to close.
+  // A physical keyboard too, once the calculator is tapped: digits, + - * / (or x), Enter or =, Backspace, Delete or C to clear.
   const box = useRef<HTMLDivElement>(null);
   const keyPress = useRef(press);
   useEffect(() => {
     keyPress.current = press;
   });
   useEffect(() => {
-    box.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target;
-      if (t instanceof HTMLElement && t !== box.current && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      // Only while the calculator has focus: it is always on screen, and the rest of the till needs its keys.
+      if (!box.current?.contains(document.activeElement)) return;
       const map: Record<string, string> = { "*": "×", x: "×", X: "×", "/": "÷", "-": "-", "+": "+", "=": "=", Enter: "=", Delete: "C", c: "C", C: "C", ".": "." };
-      if (e.key === "Escape") onClose();
-      else if (e.key === "Backspace") setExpr((v) => v.slice(0, -1));
+      if (e.key === "Backspace") setExpr((v) => v.slice(0, -1));
       else if (/^\d$/.test(e.key)) keyPress.current(e.key);
       else if (map[e.key]) keyPress.current(map[e.key]!);
       else return;
@@ -948,13 +948,10 @@ function Calculator({ onClose }: { onClose: () => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
   return (
-    <div ref={box} tabIndex={-1} role="dialog" aria-label="Calculator" className="outline-none absolute top-full right-0 z-40 mt-2 w-72 rounded-xl border border-hairline bg-white p-4 shadow-lg">
-      <div className="flex items-baseline justify-between">
-        <p className="font-bold text-ink-900">Calculator</p>
-        <p className="text-xs text-ink-500">Doesn&apos;t record anything</p>
-      </div>
+    <div ref={box} tabIndex={-1} role="group" aria-label="Calculator" onPointerDown={(e) => { if (e.target === e.currentTarget) box.current?.focus(); }} className="shrink-0 rounded-xl border border-hairline bg-white p-4 outline-none focus-within:border-navy-700/40 print:hidden">
+      <p className="font-bold text-ink-900">Calculator</p>
       <p className="mt-3 min-h-5 text-right text-sm text-ink-500 tabular-nums">{expr.replace(/−/g, "−") || " "}</p>
       <p className="text-right text-3xl font-bold text-ink-900 tabular-nums" aria-live="polite">{result ?? (evaluate(expr)?.toLocaleString("en-NG", { maximumFractionDigits: 2 }) ?? "0")}</p>
       <div className="mt-3 grid grid-cols-4 gap-2">
@@ -969,7 +966,6 @@ function Calculator({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      <div className="mt-3 text-center"><Button variant="ghost" size="sm" onClick={onClose}>Close</Button></div>
     </div>
   );
 }
