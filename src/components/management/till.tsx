@@ -581,7 +581,7 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
         {/* The order and, under it, the calculator. On a computer this column scrolls on its own, and Pay stays pinned
             to the bottom of the screen while the order is longer than it. */}
         <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
-        <section id="order" aria-label="This order" className={cn("h-fit shrink-0 space-y-4 rounded-xl border border-hairline bg-white p-5", step === "order" && "pb-0")}>
+        <section id="order" aria-label="This order" className={cn("h-fit shrink-0 space-y-3 rounded-xl border border-hairline bg-white p-5", step === "order" && "pb-0")}>
           {step === "done" && receipt ? (
             // Slim receipt: the essentials, Print and New order. The full receipt is only for printing.
             <div className="space-y-4" role="status">
@@ -690,7 +690,7 @@ export function Till({ menu, open, attendant, vatRateBp, taxId = null, startOutl
             <>
               <TableOrName value={note} onChange={setNote} open={open} outlet={outlet} />
               {/* Pinned to the bottom of the order panel, so Pay is always on screen however long the order is. */}
-              <div className="sticky bottom-0 -mx-5 grid gap-2 border-t border-hairline bg-white px-5 pt-3 pb-5">
+              <div className="sticky bottom-0 -mx-5 grid gap-2 rounded-b-xl border-t border-hairline bg-white px-5 pt-3 pb-5">
                 {/* The one primary button on the till (R1): full width, 60px, at the foot of the order panel. */}
                 <Button size="lg" disabled={!lines.length || !online} title={online ? undefined : OFFLINE_REASON} onClick={() => setStep("pay")} className="w-full" data-pay="">
                   Take payment · <span className="tabular-nums">{formatNaira(total)}</span>
@@ -950,17 +950,19 @@ function Calculator() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div ref={box} tabIndex={-1} role="group" aria-label="Calculator" onPointerDown={(e) => { if (e.target === e.currentTarget) box.current?.focus(); }} className="shrink-0 rounded-xl border border-hairline bg-white p-4 outline-none focus-within:border-navy-700/40 print:hidden">
-      <p className="font-bold text-ink-900">Calculator</p>
-      <p className="mt-3 min-h-5 text-right text-sm text-ink-500 tabular-nums">{expr.replace(/−/g, "−") || " "}</p>
-      <p className="text-right text-3xl font-bold text-ink-900 tabular-nums" aria-live="polite">{result ?? (evaluate(expr)?.toLocaleString("en-NG", { maximumFractionDigits: 2 }) ?? "0")}</p>
-      <div className="mt-3 grid grid-cols-4 gap-2">
+    <div ref={box} tabIndex={-1} role="group" aria-label="Calculator" onPointerDown={(e) => { if (e.target === e.currentTarget) box.current?.focus(); }} className="shrink-0 rounded-xl border border-hairline bg-white px-4 py-3 outline-none focus-within:border-navy-700/40 print:hidden">
+      <div className="flex items-baseline gap-3">
+        <p className="font-bold text-ink-900">Calculator</p>
+        <p className="min-w-0 flex-1 truncate text-right text-sm text-ink-500 tabular-nums">{expr}</p>
+        <p className="shrink-0 text-2xl font-bold text-ink-900 tabular-nums" aria-live="polite">{result ?? (evaluate(expr)?.toLocaleString("en-NG", { maximumFractionDigits: 2 }) ?? "0")}</p>
+      </div>
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
         {keys.map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => press(k === "−" ? "-" : k)}
-            className={cn("h-12 rounded-lg border text-lg font-semibold", k === "=" ? "border-navy-900 bg-navy-900 text-white hover:bg-navy-800" : /[÷×−+]/.test(k) ? "border-hairline bg-[#e8eefb] text-navy-900 hover:border-navy-300" : "border-hairline bg-white text-ink-900 hover:border-ink-400 hover:bg-ivory-50")}
+            className={cn("h-10 rounded-lg border text-base font-semibold pointer-coarse:h-12", k === "=" ? "border-navy-900 bg-navy-900 text-white hover:bg-navy-800" : /[÷×−+]/.test(k) ? "border-hairline bg-[#e8eefb] text-navy-900 hover:border-navy-300" : "border-hairline bg-white text-ink-900 hover:border-ink-400 hover:bg-ivory-50")}
           >
             {k}
           </button>
