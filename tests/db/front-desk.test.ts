@@ -4,6 +4,7 @@ import { createStaffProfile } from "@/server/domain/admin";
 import { checkInWithCard, checkOutGuest, last4, normalisePhone, refundLimit, registrationFor, requestRefund, walkIn } from "@/server/domain/front-desk";
 import { recordOfflinePayment } from "@/server/domain/payments";
 import { availabilityForStay, releaseUnpaidHold } from "@/server/domain/staff-booking";
+import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, owner, q, q1, rejects, status } from "./helpers";
 
 const rand = () => crypto.randomUUID().slice(0, 8);
@@ -157,15 +158,16 @@ describe("refund requests", () => {
 });
 
 describe("releasing an unpaid hold for a guest paying now", () => {
+  // A walk-in starts tonight(): before 06:00 that is still last night, so look at the same night.
   it("shows who holds a full room type, and releases a walk-in hold", async () => {
     const c = await makeCategory(1);
     const held = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null });
-    const before = (await availabilityForStay(db, desk, day(0), day(1))).find((a) => a.categoryId === c.id)!;
+    const before = (await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((a) => a.categoryId === c.id)!;
     expect(before.free).toBe(0);
     expect(before.holds).toEqual([expect.objectContaining({ id: held.id, guestName: "Aisha Bello", source: "walk_in", releasable: true })]);
     await releaseUnpaidHold(db, desk, held.id);
     expect(await status(held.id)).toBe("cancelled");
-    expect((await availabilityForStay(db, desk, day(0), day(1))).find((a) => a.categoryId === c.id)!.free).toBe(1);
+    expect((await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((a) => a.categoryId === c.id)!.free).toBe(1);
   });
 
   it("refuses while the held guest is paying online", async () => {
@@ -175,7 +177,7 @@ describe("releasing an unpaid hold for a guest paying now", () => {
       "INSERT INTO payments (id, reservation_id, amount_kobo, provider, status, provider_reference) VALUES (?, ?, 100000, 'paystack', 'pending', ?)",
       crypto.randomUUID(), paying.id, `ref-${crypto.randomUUID()}`,
     );
-    const a = (await availabilityForStay(db, desk, day(0), day(1))).find((x) => x.categoryId === c.id)!;
+    const a = (await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((x) => x.categoryId === c.id)!;
     expect(a.holds[0]!.releasable).toBe(false);
     await rejects(releaseUnpaidHold(db, desk, paying.id), /paying online right now/, "CONFLICT");
     expect(await status(paying.id)).toBe("pending_payment");
