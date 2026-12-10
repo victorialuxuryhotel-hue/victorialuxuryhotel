@@ -388,8 +388,15 @@ for (const id of pagingIds) {
   // I1: payments to confirm. The general manager ticks a transfer off; "Not found" raises an alert.
   const { ctx, p } = await as("general_manager");
   await go(p, "/app");
-  const dash = await text(p);
-  check("the dashboard says how many payments are waiting to be confirmed", /\d+ payments? to confirm · ₦[\d,]+/.test(dash), dash.slice(0, 200));
+  // "Anything wrong?" streams in after the rest of the dashboard, so wait for it. Once any payment is older than
+  // 3 days, the stronger self-check warning takes the line's place.
+  const toConfirm = /\d+ payments? to confirm · ₦[\d,]+|\d+ transfer\/POS payment\(s\) \(₦[\d,]+\) older than 3 days are still to confirm/;
+  // The list shows 12 items; on a local database full of earlier runs' findings it can sit under "And N more".
+  const shown = await until(async () => {
+    const t = await text(p);
+    return toConfirm.test(t) || /Anything wrong\?\s*\d+[\s\S]*And \d+ more\./.test(t);
+  }, "payments to confirm on the dashboard", 30000).catch(() => false);
+  check("the dashboard says how many payments are waiting to be confirmed", shown, (await text(p)).match(/Anything wrong\?[\s\S]{0,300}/)?.[0] ?? "no Anything wrong? section");
   await go(p, "/app/payments/confirm");
   // R108: a table with Not found then Matches at each row's end (your own payments show a note instead).
   const count = async () => p.$$eval("tbody tr", (rs) => rs.filter((r) => [...r.querySelectorAll("button")].some((b) => b.innerText.trim() === "Matches")).length);

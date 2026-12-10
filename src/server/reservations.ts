@@ -42,6 +42,7 @@ const createSchema = z.object({
   preferredRoomId: z.union([z.literal(""), z.uuid()]).optional(),
   next: z.enum(["payment", "reservation"]).optional(),
   requestId: z.uuid().optional(),
+  promoCode: z.string().trim().max(20).optional(),
 });
 
 export async function createReservation(_prev: ActionResult<{ id: string; next: string }> | null, formData: FormData): Promise<ActionResult<{ id: string; next: string }>> {
@@ -55,6 +56,7 @@ export async function createReservation(_prev: ActionResult<{ id: string; next: 
       fullName: v.fullName, phone: v.phone, email: v.email || null, specialRequests: v.specialRequests || null,
       guestId: v.guestId || null,
       preferredRoomId: v.preferredRoomId || null,
+      promoCode: v.promoCode || null,
       requestId: v.requestId,
     });
     refresh();
@@ -62,6 +64,16 @@ export async function createReservation(_prev: ActionResult<{ id: string; next: 
   });
   if (result.ok) redirect(result.data.next === "payment" ? `/app/payments/record?reservation=${result.data.id}&created=1` : `/app/reservations/${result.data.id}?created=1`);
   return result;
+}
+
+/** The desk checks a promo code before taking payment, so the amount it shows is what the booking will owe. */
+export async function checkPromo(code: string): Promise<ActionResult<{ code: string; percentOff: number }>> {
+  return run("promo.check", async () => {
+    await authorize("reservations.manage");
+    const typed = z.string().trim().min(1, "Enter the promo code").max(20).parse(code).toUpperCase();
+    const p = await engine.validPromo(await getDb(), typed);
+    return { code: p.code, percentOff: p.percent_off };
+  });
 }
 
 export type Undoable = { undoId: number | null };

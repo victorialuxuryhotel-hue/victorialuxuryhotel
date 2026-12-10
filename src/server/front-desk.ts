@@ -89,6 +89,7 @@ const walkInSchema = z.object({
   nights: z.number().int(),
   guests: z.number().int(),
   categoryId: recordId(),
+  promoCode: z.string().trim().max(20).nullish(),
   roomId: recordId().nullish(),
   payment: z
     .object({

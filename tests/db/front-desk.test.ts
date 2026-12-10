@@ -1,6 +1,6 @@
 // Walk-in, check-in with a registration card, check-out and the refund limit (FUNCTIONALITY.md sections 4–7).
 import { describe, expect, it } from "vitest";
-import { createStaffProfile } from "@/server/domain/admin";
+import { addPromo, createStaffProfile } from "@/server/domain/admin";
 import { checkInWithCard, checkOutGuest, last4, normalisePhone, refundLimit, registrationFor, requestRefund, walkIn } from "@/server/domain/front-desk";
 import { recordOfflinePayment } from "@/server/domain/payments";
 import { availabilityForStay, releaseUnpaidHold } from "@/server/domain/staff-booking";
@@ -181,5 +181,44 @@ describe("releasing an unpaid hold for a guest paying now", () => {
     expect(a.holds[0]!.releasable).toBe(false);
     await rejects(releaseUnpaidHold(db, desk, paying.id), /paying online right now/, "CONFLICT");
     expect(await status(paying.id)).toBe("pending_payment");
+  });
+});
+
+describe("promo code at the desk", () => {
+  const promoCode = async (percentOff: number, maxUses: number | null = null) => {
+    const code = `DESK${rand().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)}`;
+    await addPromo(db, gm, { code, percentOff, validUntil: null, maxUses });
+    return code;
+  };
+  const used = async (code: string) => (await q1<{ used_count: number }>("SELECT used_count FROM promo_codes WHERE code = ?", code)).used_count;
+
+  it("pay and check in with a promo: the discount is on the booking, the desk takes the discounted amount, the code is counted", async () => {
+    const code = await promoCode(10);
+    const c = await makeCategory(1, { rateKobo: 5_000_000 });
+    const w = await walkInFor(c.id, c.roomIds[0]!, { nights: 2, promoCode: code.toLowerCase() });
+    expect(await q1("SELECT total_amount_kobo, discount_pct, discount_kobo, promo_code FROM reservations WHERE id = ?", w.id)).toEqual({
+      total_amount_kobo: 10_000_000, discount_pct: 10, discount_kobo: 1_000_000, promo_code: code,
+    });
+    expect((await q1<{ amount_kobo: number }>("SELECT amount_kobo FROM payments WHERE reservation_id = ?", w.id)).amount_kobo).toBe(9_000_000);
+    expect(await status(w.id)).toBe("checked_in");
+    expect(await used(code)).toBe(1);
+  });
+
+  it("save without paying with a promo keeps the discount for when the guest pays", async () => {
+    const code = await promoCode(20);
+    const c = await makeCategory(1, { rateKobo: 5_000_000 });
+    const w = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null, promoCode: code });
+    expect(await q1("SELECT discount_kobo, promo_code FROM reservations WHERE id = ?", w.id)).toEqual({ discount_kobo: 1_000_000, promo_code: code });
+  });
+
+  it("an unknown or used-up code is refused and nothing is created", async () => {
+    const c = await makeCategory(1);
+    const id = crypto.randomUUID();
+    await rejects(walkIn(db, desk, { requestId: id, fullName: "Kunle Ojo", phone: "08031234567", nights: 1, guests: 1, categoryId: c.id, roomId: c.roomIds[0], payment: cash, card, promoCode: "NOSUCHCODE" }), /isn't valid/);
+    const once = await promoCode(5, 1);
+    await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null, promoCode: once });
+    const c2 = await makeCategory(1);
+    await rejects(walkInFor(c2.id, c2.roomIds[0]!, { promoCode: once }), /fully used/);
+    expect(await q1("SELECT count(*) AS n FROM reservations WHERE id = ?", id)).toEqual({ n: 0 });
   });
 });

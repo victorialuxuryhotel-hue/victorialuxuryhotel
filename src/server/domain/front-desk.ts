@@ -1,5 +1,6 @@
 // Walk-in, check-in with a registration card, check-out and refund requests (FUNCTIONALITY.md sections 4–7).
 
+import { stayPrice } from "@/domain/pricing";
 import { can } from "@/lib/auth/permissions";
 import { AppError } from "@/lib/errors";
 import { formatNaira } from "@/lib/format";
@@ -9,7 +10,7 @@ import { dbErrorToken } from "../db-errors";
 import { activity, assertVersion, first, retryOnStale, uuid, writeBatch, type Actor, type Db, type Stmt } from "../db";
 import { freeUnits } from "./inventory";
 import { checkDetails, duplicateError, duplicateWarning, type Method } from "./payment-details";
-import { checkInReservation, dueOf, generateReference, loadReservation, netPaid, type ReservationRow } from "./reservations";
+import { checkInReservation, dueOf, generateReference, loadReservation, netPaid, validPromo, type ReservationRow } from "./reservations";
 
 const naira = formatNaira;
 
@@ -109,6 +110,8 @@ export type WalkInInput = {
   nights: number;
   guests: number;
   categoryId: string;
+  /** A promo code the guest gave: a percentage off the room, as on the website. */
+  promoCode?: string | null;
   /** Pay and check in: the room and the payment. Omitted for "Save without paying". */
   roomId?: string | null;
   payment?: { method: Method; reference?: string | null; senderName?: string | null; slipLast4?: string | null; terminal?: string | null; confirmReceived: boolean; duplicateOk?: boolean } | null;
@@ -146,7 +149,13 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
   const checkIn = tonight();
   const checkOut = addDays(checkIn, v.nights);
   if ((await freeUnits(db, cat.id, checkIn, checkOut)) <= 0) throw new AppError("UNAVAILABLE", `${cat.name} is full for those nights. Choose another room type.`);
-  const total = cat.nightly_rate_kobo * v.nights;
+  const code = v.promoCode?.trim().toUpperCase() || null;
+  const promo = code ? await validPromo(db, code) : null;
+  const price = stayPrice({ nightlyRateKobo: cat.nightly_rate_kobo, nights: v.nights, discountPct: promo?.percent_off ?? 0 });
+  const total = price.roomKobo;
+  const due = price.totalKobo;
+  const promoNote = promo ? ` with promo ${code} (${promo.percent_off}% off)` : "";
+  const promoMeta = promo ? { promo_code: code, discount_kobo: price.discountKobo } : {};
 
   const id = v.requestId;
   const reference = generateReference();
@@ -162,11 +171,13 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
     stmts.push(
       db
         .prepare(
-          `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?)`,
+          `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
+             discount_pct, discount_kobo, promo_code)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?)`,
         )
-        .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id),
-      activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes`, { source: "walk_in", total_kobo: total }),
+        .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id,
+          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null),
+      activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes${promoNote}`, { source: "walk_in", total_kobo: total, ...promoMeta }),
     );
     await writeBatch(db, actor, stmts).catch((err: unknown) => rethrowWalkIn(err, cat.name));
     return { id, reference, receiptNumber: null, checkedIn: false };
@@ -184,7 +195,7 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
   if (v.payment.confirmReceived !== true) throw new AppError("VALIDATION", "Confirm the money has arrived before checking the guest in.");
   const details = await checkDetails(db, { ...v.payment, seenInBankApp: v.payment.confirmReceived });
   if (!v.payment.duplicateOk) {
-    const dup = await duplicateWarning(db, v.payment.method, details, total);
+    const dup = await duplicateWarning(db, v.payment.method, details, due);
     if (dup) throw duplicateError(dup);
   }
   const reg = checkRegistration(v.card ?? ({} as RegistrationInput));
@@ -193,22 +204,25 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
     assertVersion(db, "rooms", room.id, room.version),
     db
       .prepare(
-        `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?)`,
+        `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
+           discount_pct, discount_kobo, promo_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?)`,
       )
-      .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + 3_600_000).toISOString(), actor.id),
+      .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + 3_600_000).toISOString(), actor.id,
+        promo?.percent_off ?? 0, price.discountKobo, promo ? code : null),
     db
       .prepare(
         `INSERT INTO payments (id, reservation_id, amount_kobo, provider, method, provider_reference, sender_name, slip_last4, terminal, seen_in_bank_app, status, paid_at, verified_at, recorded_by)
          VALUES (?, ?, ?, 'offline', ?, ?, ?, ?, ?, ?, 'successful', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)`,
       )
-      .bind(paymentId, id, total, v.payment.method, details.reference, details.senderName, details.slipLast4, details.terminal, details.seenInBankApp ? 1 : 0, actor.id),
+      .bind(paymentId, id, due, v.payment.method, details.reference, details.senderName, details.slipLast4, details.terminal, details.seenInBankApp ? 1 : 0, actor.id),
     db.prepare("UPDATE reservations SET status = 'confirmed', room_id = ? WHERE id = ?").bind(room.id, id),
     db.prepare("UPDATE reservations SET status = 'checked_in' WHERE id = ?").bind(id),
     registrationStmt(db, id, reg, actor.id),
-    activity(db, "reservation.created", "reservation", id, `Walk-in ${reference}: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, paid ${naira(total)} and checked in to room ${room.room_number}`, {
+    activity(db, "reservation.created", "reservation", id, `Walk-in ${reference}: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, paid ${naira(due)}${promoNote} and checked in to room ${room.room_number}`, {
       source: "walk_in",
       total_kobo: total,
+      ...promoMeta,
       payment_id: paymentId,
     }),
   );
@@ -223,6 +237,7 @@ function rethrowWalkIn(err: unknown, type: string, roomNumber?: string): never {
     throw new AppError("CONFLICT", `Room ${roomNumber} was just taken. Choose another room.`, { fieldErrors: { roomId: ["Just taken"] } });
   }
   if (token === "no_capacity") throw new AppError("UNAVAILABLE", `${type} was just booked up for those nights. Choose another room type.`);
+  if (token === "promo_invalid") throw new AppError("VALIDATION", "That promo code can no longer be used.", { fieldErrors: { promoCode: ["Can no longer be used"] } });
   throw err;
 }
 

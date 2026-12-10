@@ -12,9 +12,11 @@ import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { walkInGuest } from "@/server/front-desk";
 import { lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
+import { stayPrice } from "@/domain/pricing";
 import type { PhoneMatch, TypeAvailability, UnpaidHold } from "@/server/domain/staff-booking";
 import { cardToSend, emptyCard, RegistrationFields, type Card } from "./check-in-out";
 import { BankLine, type PaySettings } from "./offline-payment-form";
+import { PromoBox, type Promo } from "./promo-box";
 
 type RoomType = { id: string; name: string; rateKobo: number; maxOccupancy: number };
 type Method = "cash" | "bank_transfer" | "pos_terminal";
@@ -54,6 +56,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [promo, setPromo] = useState<Promo | null>(null);
   const [pending, start] = useTransition();
   const lookup = useRef(0);
 
@@ -79,7 +82,10 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   const freeOf = (id: string) => avail.find((a) => a.categoryId === id);
   const rooms = typeId ? (freeOf(typeId)?.rooms ?? []) : [];
   const room = rooms.find((r) => r.id === roomId) ?? null;
-  const total = type ? type.rateKobo * nights : 0;
+  // The same sum the server makes, so the amount taken is the amount the booking owes.
+  const price = stayPrice({ nightlyRateKobo: type?.rateKobo ?? 0, nights, discountPct: promo?.percentOff ?? 0 });
+  const total = price.roomKobo;
+  const due = price.totalKobo;
 
   const send = (paying: boolean, duplicateOk = false) =>
     start(async () => {
@@ -93,6 +99,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
         nights,
         guests,
         categoryId: typeId ?? "",
+        promoCode: promo?.code ?? null,
         roomId: paying ? roomId : null,
         payment: paying ? { method, reference: ref || null, senderName: sender || null, slipLast4: slip || null, terminal: terminal || null, confirmReceived: method === "bank_transfer" ? seen : true, duplicateOk } : null,
         card: paying ? cardToSend(card) : null,
@@ -214,10 +221,12 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
 
       <aside className="w-full shrink-0 space-y-3.5 lg:sticky lg:top-4 lg:w-[380px]">
         <Section n={4} title="Pay and check in">
+          <PromoBox promo={promo} onChange={setPromo} serverError={errors.promoCode?.[0]} />
           <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
             <dt className="text-ink-600">{type ? `${type.name} · ${nights} night${nights === 1 ? "" : "s"}` : "Room type"}</dt><dd className="text-right tabular-nums">{type ? formatNaira(total) : "-"}</dd>
+            {promo && type ? <><dt className="text-ink-600">Discount (promo {promo.code})</dt><dd className="text-right tabular-nums">−{formatNaira(price.discountKobo)}</dd></> : null}
             <dt className="text-ink-600">Room</dt><dd className="text-right">{room?.number ?? "-"}</dd>
-            <dt className="border-t border-hairline pt-2 font-semibold text-ink-900">Total</dt><dd className="border-t border-hairline pt-2 text-right text-xl font-bold tabular-nums">{formatNaira(total)}</dd>
+            <dt className="border-t border-hairline pt-2 font-semibold text-ink-900">Total</dt><dd className="border-t border-hairline pt-2 text-right text-xl font-bold tabular-nums">{formatNaira(due)}</dd>
           </dl>
           <Segmented label="How the guest paid" value={method} onChange={setMethod} className="w-full" options={[{ value: "cash", label: "Cash" }, { value: "bank_transfer", label: "Transfer" }, { value: "pos_terminal", label: "POS" }]} />
           {method === "bank_transfer" ? (
@@ -227,7 +236,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
               <BankLine bank={pay.bank} />
               <label className="flex gap-3 text-sm text-ink-800">
                 <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-navy-900" />
-                <span><span className="font-semibold text-ink-900">I&apos;ve seen {formatNaira(total)} arrive in the hotel&apos;s bank app</span> (not the guest&apos;s phone)</span>
+                <span><span className="font-semibold text-ink-900">I&apos;ve seen {formatNaira(due)} arrive in the hotel&apos;s bank app</span> (not the guest&apos;s phone)</span>
               </label>
             </div>
           ) : null}
@@ -248,7 +257,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
           ) : null}
           <div className="flex flex-col items-center gap-2">
             <Button size="lg" className="w-full" pending={pending} disabled={!payReady} onClick={() => send(true)}>
-              {type ? `Take ${formatNaira(total)} and check in` : "Take payment and check in"}
+              {type ? `Take ${formatNaira(due)} and check in` : "Take payment and check in"}
             </Button>
             <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdMinutes < 60 ? `${holdMinutes} min` : plural(Math.round(holdMinutes / 60), "hour")})</Button>
           </div>
