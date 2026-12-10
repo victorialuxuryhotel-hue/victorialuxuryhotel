@@ -1,5 +1,7 @@
 import { phoneMatches, localDigits } from "@/lib/phone";
-import { ALL_STAFF, all, requireRole, type Actor, type Db } from "../db";
+import { AppError } from "@/lib/errors";
+import { ALL_STAFF, all, first, requireRole, type Actor, type Db } from "../db";
+import { cancelReservation } from "./reservations";
 import { freeUnits, stayEndSql, validateStay } from "./inventory";
 
 export type PhoneMatch = { id: string; name: string; phone: string | null; email: string | null; stays: number };
@@ -22,12 +24,22 @@ export async function findGuestsByPhone(db: Db, actor: Actor, typed: string): Pr
 }
 
 export type FreeRoom = { id: string; number: string; floor: string | null; ready?: boolean };
-export type TypeAvailability = { categoryId: string; free: number; rooms: FreeRoom[] };
+/**
+ * An unpaid booking holding a room of this type for the stay. `releasable`: staff may cancel it for a guest who pays
+ * now (walk-in, phone, WhatsApp, or a website booking with no payment started), never one being paid on Paystack.
+ */
+export type UnpaidHold = { id: string; reference: string; guestName: string; source: string; expiresAt: string | null; releasable: boolean };
+export type TypeAvailability = { categoryId: string; free: number; rooms: FreeRoom[]; holds: UnpaidHold[] };
+
+// A Paystack payment started in the last 2 hours and not finished: the guest may be paying right now.
+const PAYING_NOW = `EXISTS (SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.provider = 'paystack' AND p.status = 'pending'
+  AND p.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 hours'))`;
+const ANY_MONEY = `EXISTS (SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.status = 'success')`;
 
 export async function availabilityForStay(db: Db, actor: Actor, checkIn: string, checkOut: string): Promise<TypeAvailability[]> {
   requireRole(actor, ALL_STAFF);
   validateStay(checkIn, checkOut, 1);
-  const [cats, rooms] = await Promise.all([
+  const [cats, rooms, holds] = await Promise.all([
     all<{ id: string }>(db, "SELECT id FROM room_categories WHERE is_active = 1"),
     all<FreeRoom & { category_id: string; readiness: string }>(
       db,
@@ -42,11 +54,45 @@ export async function availabilityForStay(db: Db, actor: Actor, checkIn: string,
       checkIn,
       checkOut,
     ),
+    all<{ id: string; reference: string; guest_name: string; source: string; hold_expires_at: string | null; category_id: string; paying: number; money: number }>(
+      db,
+      `SELECT r.id, r.reference, g.full_name AS guest_name, r.source, r.hold_expires_at, r.category_id, ${PAYING_NOW} AS paying, ${ANY_MONEY} AS money
+       FROM reservations r JOIN guests g ON g.id = r.guest_id
+       WHERE r.status = 'pending_payment' AND r.check_in < ?2 AND ?1 < r.check_out
+       ORDER BY r.hold_expires_at`,
+      checkIn,
+      checkOut,
+    ),
   ]);
   return Promise.all(
     cats.map(async (c) => {
       const free = Math.max(0, await freeUnits(db, c.id, checkIn, checkOut));
-      return { categoryId: c.id, free, rooms: free ? rooms.filter((r) => r.category_id === c.id).map(({ id, number, floor, readiness }) => ({ id, number, floor, ready: readiness === "ready" })) : [] };
+      return {
+        categoryId: c.id,
+        free,
+        rooms: free ? rooms.filter((r) => r.category_id === c.id).map(({ id, number, floor, readiness }) => ({ id, number, floor, ready: readiness === "ready" })) : [],
+        holds: holds
+          .filter((h) => h.category_id === c.id)
+          .map((h) => ({ id: h.id, reference: h.reference, guestName: h.guest_name, source: h.source, expiresAt: h.hold_expires_at, releasable: !h.paying && !h.money })),
+      };
     }),
   );
+}
+
+/**
+ * Release an unpaid hold so a guest paying now can have the room (the walk-in screen). Refused while the held guest is
+ * paying on Paystack, or once any money has come in: those bookings are cancelled from the booking itself.
+ */
+export async function releaseUnpaidHold(db: Db, actor: Actor, reservationId: string): Promise<void> {
+  requireRole(actor, ALL_STAFF);
+  const r = await first<{ status: string; paying: number; money: number }>(
+    db,
+    `SELECT r.status, ${PAYING_NOW} AS paying, ${ANY_MONEY} AS money FROM reservations r WHERE r.id = ?`,
+    reservationId,
+  );
+  if (!r) throw new AppError("NOT_FOUND", "Booking not found.");
+  if (r.status !== "pending_payment") throw new AppError("INVALID_TRANSITION", "That booking isn't on hold any more.");
+  if (r.paying) throw new AppError("CONFLICT", "That guest is paying online right now, so the room can't be released.");
+  if (r.money) throw new AppError("CONFLICT", "Money has come in for that booking. Cancel it from the booking instead.");
+  await cancelReservation(db, actor, reservationId, "Hold released for a guest paying now");
 }

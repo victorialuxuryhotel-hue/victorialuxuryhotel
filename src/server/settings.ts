@@ -16,6 +16,7 @@ const schema = z.object({
   checkInTime: time,
   checkOutTime: time,
   websiteHoldMinutes: z.coerce.number().int().min(10, "At least 10 minutes").max(1440, "At most 24 hours"),
+  walkinHoldMinutes: z.coerce.number().int().min(10, "At least 10 minutes").max(1440, "At most 24 hours"),
   staffHoldHours: z.coerce.number().int().min(1, "At least 1 hour").max(336, "At most 14 days"),
   cancellationPolicy: z.string().trim().max(2000).transform((v) => v || null),
   freeCancelHours: z.coerce.number().int().min(0).max(720, "At most 30 days"),

@@ -119,7 +119,7 @@ export type WalkInInput = {
  * One screen from guest to checked in (X1). Pay and check in is one D1 batch: guest, booking, payment (with its
  * receipt), room, check-in and registration card. If anything fails, nothing is created. Two desks taking the same
  * room at once: the database refuses the second ("Room 103 was just taken").
- * Save without paying: an unpaid walk-in booking held for walkin_hold_hours (default 6); no room until it's paid.
+ * Save without paying: an unpaid walk-in booking held for walkin_hold_minutes (default 30, like the website); no room until it's paid.
  */
 export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id: string; reference: string; receiptNumber: string | null; checkedIn: boolean }> {
   if (!actor || !can(actor.role, "reservations.manage")) throw new AppError("FORBIDDEN", "Your role can't do this. Ask the General Manager or the Owner.");
@@ -158,15 +158,15 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
   }
 
   if (!v.payment) {
-    const hours = (await first<{ h: number }>(db, "SELECT walkin_hold_hours AS h FROM hotel_settings WHERE id = 1"))?.h ?? 6;
+    const minutes = (await first<{ m: number }>(db, "SELECT walkin_hold_minutes AS m FROM hotel_settings WHERE id = 1"))?.m ?? 30;
     stmts.push(
       db
         .prepare(
           `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?)`,
         )
-        .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + hours * 3_600_000).toISOString(), actor.id),
-      activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${hours} hours`, { source: "walk_in", total_kobo: total }),
+        .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id),
+      activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes`, { source: "walk_in", total_kobo: total }),
     );
     await writeBatch(db, actor, stmts).catch((err: unknown) => rethrowWalkIn(err, cat.name));
     return { id, reference, receiptNumber: null, checkedIn: false };

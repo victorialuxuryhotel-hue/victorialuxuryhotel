@@ -14,6 +14,7 @@ export type BookingRules = {
   checkInTime: string;
   checkOutTime: string;
   websiteHoldMinutes: number;
+  walkinHoldMinutes: number;
   staffHoldHours: number;
   cancellationPolicy: string | null;
   freeCancelHours: number;
@@ -64,6 +65,9 @@ export function BookingRulesForm({ rules }: { rules: BookingRules }) {
       <RuleRow title="Holding unpaid bookings" description="Released automatically when time runs out">
         <Field label="Website payment window" htmlFor="whold" hint="How long an unpaid online booking keeps the room." error={err("websiteHoldMinutes")}>
           <WithUnit unit="minutes"><Input id="whold" name="websiteHoldMinutes" type="number" min={10} max={1440} defaultValue={rules.websiteHoldMinutes} className="w-24 tabular-nums" /></WithUnit>
+        </Field>
+        <Field label="Walk-in payment window" htmlFor="wkhold" hint="How long a walk-in saved without paying keeps the room." error={err("walkinHoldMinutes")}>
+          <WithUnit unit="minutes"><Input id="wkhold" name="walkinHoldMinutes" type="number" min={10} max={1440} defaultValue={rules.walkinHoldMinutes} className="w-24 tabular-nums" /></WithUnit>
         </Field>
         <Field label="Phone or WhatsApp hold" htmlFor="shold" hint="How long an unpaid desk booking keeps the room." error={err("staffHoldHours")}>
           <WithUnit unit="hours"><Input id="shold" name="staffHoldHours" type="number" min={1} max={336} defaultValue={rules.staffHoldHours} className="w-24 tabular-nums" /></WithUnit>

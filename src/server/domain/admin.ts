@@ -162,7 +162,7 @@ export async function updateBookingRules(
   db: Db,
   actor: Actor,
   v: {
-    checkInTime: string; checkOutTime: string; websiteHoldMinutes: number; staffHoldHours: number; cancellationPolicy: string | null;
+    checkInTime: string; checkOutTime: string; websiteHoldMinutes: number; walkinHoldMinutes: number; staffHoldHours: number; cancellationPolicy: string | null;
     freeCancelHours: number; lateCancelFeePct: number; vatRatePct: number; vatOnReceipts?: boolean; taxId?: string | null;
   },
 ): Promise<void> {
@@ -172,11 +172,11 @@ export async function updateBookingRules(
   await writeBatch(db, actor, [
     db
       .prepare(
-        `UPDATE hotel_settings SET check_in_time = ?, check_out_time = ?, website_hold_minutes = ?, staff_hold_hours = ?, cancellation_policy = ?,
+        `UPDATE hotel_settings SET check_in_time = ?, check_out_time = ?, website_hold_minutes = ?, walkin_hold_minutes = ?, staff_hold_hours = ?, cancellation_policy = ?,
            free_cancel_hours = ?, late_cancel_fee_pct = ?, vat_rate_bp = ?, vat_on_receipts = ?, tax_id = ?
          WHERE id = 1`,
       )
-      .bind(hhmm(v.checkInTime), hhmm(v.checkOutTime), v.websiteHoldMinutes, v.staffHoldHours, v.cancellationPolicy, v.freeCancelHours, v.lateCancelFeePct, v.vatRatePct, v.vatOnReceipts ? 1 : 0, v.taxId ?? null),
+      .bind(hhmm(v.checkInTime), hhmm(v.checkOutTime), v.websiteHoldMinutes, v.walkinHoldMinutes, v.staffHoldHours, v.cancellationPolicy, v.freeCancelHours, v.lateCancelFeePct, v.vatRatePct, v.vatOnReceipts ? 1 : 0, v.taxId ?? null),
   ]);
 }
 

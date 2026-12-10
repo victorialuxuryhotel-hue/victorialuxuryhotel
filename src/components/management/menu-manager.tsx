@@ -103,7 +103,7 @@ function StockLinks({ item, stock }: { item: MenuItem; stock: StockOption[] }) {
             );
           })}
         </ul>
-      ) : <p className="text-sm text-ink-500">Not linked: selling it doesn&apos;t change stock.</p>}
+      ) : <p className="text-sm text-ink-500">Not linked to stock.</p>}
       <div className="flex flex-wrap gap-2">
         {free.length ? (
           <Button

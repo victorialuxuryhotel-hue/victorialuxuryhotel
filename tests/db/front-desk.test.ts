@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createStaffProfile } from "@/server/domain/admin";
 import { checkInWithCard, checkOutGuest, last4, normalisePhone, refundLimit, registrationFor, requestRefund, walkIn } from "@/server/domain/front-desk";
 import { recordOfflinePayment } from "@/server/domain/payments";
+import { availabilityForStay, releaseUnpaidHold } from "@/server/domain/staff-booking";
+import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, owner, q, q1, rejects, status } from "./helpers";
 
 const rand = () => crypto.randomUUID().slice(0, 8);
@@ -49,16 +51,16 @@ describe("walk-in", () => {
     await rejects(walkInFor(c.id, c.roomIds[0]!, { card: { ...card, rulesAccepted: false } }), /Complete the registration card/);
   });
 
-  it("save without paying: unpaid, no room, held for 6 hours", async () => {
+  it("save without paying: unpaid, no room, held for 30 minutes, like the website", async () => {
     const c = await makeCategory(1);
     const w = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null });
     expect(w.checkedIn).toBe(false);
     const r = await q1<{ status: string; room_id: string | null; hold_expires_at: string }>("SELECT status, room_id, hold_expires_at FROM reservations WHERE id = ?", w.id);
     expect(r.status).toBe("pending_payment");
     expect(r.room_id).toBeNull();
-    const hours = (Date.parse(r.hold_expires_at) - Date.now()) / 3_600_000;
-    expect(hours).toBeGreaterThan(5.9);
-    expect(hours).toBeLessThan(6.1);
+    const minutes = (Date.parse(r.hold_expires_at) - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(29);
+    expect(minutes).toBeLessThan(31);
   });
 
   it("phone numbers are stored as +234", () => {
@@ -152,5 +154,32 @@ describe("refund requests", () => {
     await rejects(requestRefund(db, desk, { reservationId: r, amountKobo: 100, method: "cash", reason: "Not happy" }), /Nothing can be refunded/);
     const fin = await createStaffProfile(db, owner, { fullName: "Fin Ance", email: `fin-${rand()}@example.com`, role: "finance" });
     await rejects(requestRefund(db, { id: fin, role: "finance" }, { reservationId: r, amountKobo: 100, method: "cash", reason: "Not happy" }), /role can't do this/);
+  });
+});
+
+describe("releasing an unpaid hold for a guest paying now", () => {
+  // A walk-in starts tonight(): before 06:00 that is still last night, so look at the same night.
+  it("shows who holds a full room type, and releases a walk-in hold", async () => {
+    const c = await makeCategory(1);
+    const held = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null });
+    const before = (await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((a) => a.categoryId === c.id)!;
+    expect(before.free).toBe(0);
+    expect(before.holds).toEqual([expect.objectContaining({ id: held.id, guestName: "Aisha Bello", source: "walk_in", releasable: true })]);
+    await releaseUnpaidHold(db, desk, held.id);
+    expect(await status(held.id)).toBe("cancelled");
+    expect((await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((a) => a.categoryId === c.id)!.free).toBe(1);
+  });
+
+  it("refuses while the held guest is paying online", async () => {
+    const c = await makeCategory(1);
+    const paying = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null });
+    await exec(
+      "INSERT INTO payments (id, reservation_id, amount_kobo, provider, status, provider_reference) VALUES (?, ?, 100000, 'paystack', 'pending', ?)",
+      crypto.randomUUID(), paying.id, `ref-${crypto.randomUUID()}`,
+    );
+    const a = (await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((x) => x.categoryId === c.id)!;
+    expect(a.holds[0]!.releasable).toBe(false);
+    await rejects(releaseUnpaidHold(db, desk, paying.id), /paying online right now/, "CONFLICT");
+    expect(await status(paying.id)).toBe("pending_payment");
   });
 });

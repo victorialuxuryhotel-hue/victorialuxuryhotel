@@ -55,6 +55,12 @@ export type ReservationDetail = ReservationRow & {
   guestEmail?: string;
   nightlyRateKobo: number;
   nights: number;
+  /** The parts of totalKobo: room nights, extras, room changes, and the promo discount (taken off). */
+  roomKobo: number;
+  extrasKobo: number;
+  roomChangeKobo: number;
+  discountKobo: number;
+  promoCode?: string;
   specialRequests?: string;
   createdAt: string;
   createdBy?: string;

@@ -104,8 +104,12 @@ export function ReservationDetailView({
   const canChange = canManage && (open || r.status === "checked_in");
   const step = nextStep(r, today);
   const now = reservationSteps(r, today)?.find((s) => s.state === "now");
-  const roomsKobo = r.nightlyRateKobo * r.nights;
-  const otherKobo = r.totalKobo - roomsKobo;
+  // Each part of the bill on its own line, so a promo discount shows with its code next to any extras.
+  const charges: [string, number][] = [
+    ["Extras", r.extrasKobo],
+    ["Room changes", r.roomChangeKobo],
+    [`Discount${r.promoCode ? ` (promo ${r.promoCode})` : ""}`, -r.discountKobo],
+  ];
   const date = (d: string) => formatDate(d, { year });
 
   // The "Next step" card (design R102): what to do now, the one primary button, then the alternatives.
@@ -239,14 +243,14 @@ export function ReservationDetailView({
                 <tbody className="divide-y divide-[#f1eee8]">
                   <tr>
                     <td className={td}>{r.category} · {plural(r.nights, "night")} × {formatNaira(r.nightlyRateKobo)}</td>
-                    <td className={cn(td, "text-right font-semibold whitespace-nowrap")}>{formatNaira(roomsKobo)}</td>
+                    <td className={cn(td, "text-right font-semibold whitespace-nowrap")}>{formatNaira(r.roomKobo)}</td>
                   </tr>
-                  {otherKobo !== 0 ? (
-                    <tr>
-                      <td className={td}>{otherKobo > 0 ? "Extras and changes" : "Discount"}</td>
-                      <td className={cn(td, "text-right font-semibold whitespace-nowrap")}>{otherKobo < 0 ? "−" : ""}{formatNaira(Math.abs(otherKobo))}</td>
+                  {charges.filter(([, kobo]) => kobo !== 0).map(([label, kobo]) => (
+                    <tr key={label}>
+                      <td className={td}>{label}</td>
+                      <td className={cn(td, "text-right font-semibold whitespace-nowrap")}>{kobo < 0 ? "−" : ""}{formatNaira(Math.abs(kobo))}</td>
                     </tr>
-                  ) : null}
+                  ))}
                   {r.pendingChange ? (
                     <tr>
                       <td className={td}>Waiting for payment: {r.pendingChange.description}</td>

@@ -8,11 +8,11 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/choice";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 import { addDays } from "@/lib/hotel-date";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { walkInGuest } from "@/server/front-desk";
-import { lookupGuestsByPhone, stayAvailability } from "@/server/reservations";
-import type { PhoneMatch, TypeAvailability } from "@/server/domain/staff-booking";
+import { lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
+import type { PhoneMatch, TypeAvailability, UnpaidHold } from "@/server/domain/staff-booking";
 import { cardToSend, emptyCard, RegistrationFields, type Card } from "./check-in-out";
 import { BankLine, type PaySettings } from "./offline-payment-form";
 
@@ -30,9 +30,9 @@ function Section({ n, title, children, className }: { n: number; title: string; 
 
 /**
  * Walk-in (design X1; FUNCTIONALITY.md section 4): one screen from guest to checked in. Pay and check in saves
- * everything in one go; "Save without paying" holds the room type for the walk-in hold (default 6 hours).
+ * everything in one go; "Save without paying" holds the room type for the walk-in payment window (default 30 minutes).
  */
-export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: RoomType[]; tonight: string; holdHours: number; pay: PaySettings; initial: TypeAvailability[] }) {
+export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: RoomType[]; tonight: string; holdMinutes: number; pay: PaySettings; initial: TypeAvailability[] }) {
   const router = useRouter();
   const [requestId] = useState(() => crypto.randomUUID());
   const [phone, setPhone] = useState("");
@@ -66,13 +66,14 @@ export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: Roo
   }, [phone]);
 
   // Rooms free for tonight for the chosen nights.
+  const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let live = true;
     void stayAvailability(tonight, addDays(tonight, nights)).then((a) => live && a && setAvail(a));
     return () => {
       live = false;
     };
-  }, [nights, tonight]);
+  }, [nights, tonight, reloads]);
 
   const type = types.find((t) => t.id === typeId) ?? null;
   const freeOf = (id: string) => avail.find((a) => a.categoryId === id);
@@ -172,6 +173,10 @@ export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: Roo
               );
             })}
           </div>
+          {types.map((t) => {
+            const a = freeOf(t.id);
+            return a && a.free <= 0 && a.holds.length ? <HeldRooms key={t.id} typeName={t.name} holds={a.holds} onReleased={() => setReloads((n) => n + 1)} /> : null;
+          })}
         </Section>
 
         <Section n={3} title="Room">
@@ -245,11 +250,69 @@ export function WalkIn({ types, tonight, holdHours, pay, initial }: { types: Roo
             <Button size="lg" className="w-full" pending={pending} disabled={!payReady} onClick={() => send(true)}>
               {type ? `Take ${formatNaira(total)} and check in` : "Take payment and check in"}
             </Button>
-            <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdHours} hours)</Button>
+            <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdMinutes < 60 ? `${holdMinutes} min` : plural(Math.round(holdMinutes / 60), "hour")})</Button>
           </div>
         </Section>
         <div className="text-center"><Link href="/app/today" className={buttonStyles({ variant: "ghost" })}>Cancel</Link></div>
       </aside>
+    </div>
+  );
+}
+
+const minutesLeft = (iso: string | null) => (iso ? Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60_000)) : null);
+const holdSource: Record<string, string> = { walk_in: "walk-in", phone: "phone", whatsapp: "WhatsApp", staff: "desk", website: "website" };
+
+/**
+ * A room type that is full only because of unpaid bookings: who is holding it and for how long, with Release for a
+ * guest who pays now. A guest paying online at this moment can't be released.
+ */
+function HeldRooms({ typeName, holds, onReleased }: { typeName: string; holds: UnpaidHold[]; onReleased: () => void }) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="rounded-lg border border-[#e6d3a3] bg-[#fdf8ec] p-3 text-sm">
+      <p className="font-semibold text-ink-900">{typeName} is full because of unpaid bookings</p>
+      <ul className="mt-2 divide-y divide-[#efe3c4]">
+        {holds.map((h) => {
+          const left = minutesLeft(h.expiresAt);
+          return (
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="min-w-0 text-ink-700">
+                <span className="font-medium text-ink-900">{h.guestName}</span> · {holdSource[h.source] ?? h.source}
+                {left !== null ? ` · ${left < 60 ? `${left} min left` : `${plural(Math.round(left / 60), "hour")} left`}` : ""}
+              </span>
+              {!h.releasable ? (
+                <span className="text-xs text-ink-500">Paying online now</span>
+              ) : asking === h.id ? (
+                <span className="flex items-center gap-2">
+                  <span className="text-ink-700">Release {h.guestName.split(" ")[0]}&apos;s hold?</span>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    pending={pending}
+                    onClick={() =>
+                      start(async () => {
+                        setError(null);
+                        const r = await releaseHold(h.id);
+                        if (!r.ok) return setError(r.message);
+                        setAsking(null);
+                        onReleased();
+                      })
+                    }
+                  >
+                    Release
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>Keep</Button>
+                </span>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => setAsking(h.id)}>Release</Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {error ? <p role="alert" className="mt-1 text-danger-700">{error}</p> : null}
     </div>
   );
 }

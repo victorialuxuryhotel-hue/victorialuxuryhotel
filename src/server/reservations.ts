@@ -12,7 +12,7 @@ import { getDb } from "./db";
 import * as changes from "./domain/changes";
 import * as engine from "./domain/reservations";
 import { checkInWithCard, checkOutGuest, last4 } from "./domain/front-desk";
-import { availabilityForStay, findGuestsByPhone, type PhoneMatch, type TypeAvailability } from "./domain/staff-booking";
+import { availabilityForStay, findGuestsByPhone, releaseUnpaidHold, type PhoneMatch, type TypeAvailability } from "./domain/staff-booking";
 import { deliverEmails } from "./notifications";
 
 async function run<T>(name: string, body: () => Promise<T>): Promise<ActionResult<T>> {
@@ -242,4 +242,14 @@ export async function stayAvailability(checkIn: string, checkOut: string): Promi
   } catch {
     return null;
   }
+}
+
+/** Walk-in: release an unpaid hold so the guest paying now can have the room. */
+export async function releaseHold(reservationId: string): Promise<ActionResult> {
+  return run("reservation.release_hold", async () => {
+    const staff = await authorize("reservations.manage");
+    const rid = id.parse(reservationId);
+    await releaseUnpaidHold(await getDb(), actorOf(staff), rid);
+    after(() => deliverEmails({ reservationId: rid }));
+  });
 }

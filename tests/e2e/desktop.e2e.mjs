@@ -75,14 +75,16 @@ for (const [width, height] of SIZES) {
   check("POS: the slip takes typed digits, 4 at most", (await p.$eval("input[name=slipLast4]", (i) => i.value)) === "9876");
   await clickText(p, "button", "Back to order");
 
-  await clickText(p, "button", "Calculator");
-  await p.waitForSelector("[role=dialog][aria-label=Calculator]");
+  // The calculator is always on the till; once tapped, it takes the keyboard.
+  const calcBox = "[role=group][aria-label=Calculator]";
+  await p.keyboard.type("5");
+  check("the calculator ignores keys until it is tapped", /^\s*Calculator\s+0\b/.test(await p.$eval(calcBox, (d) => d.innerText)), await p.$eval(calcBox, (d) => d.innerText.replace(/\s+/g, " ")));
+  await p.click(`${calcBox} button`);
+  await p.click(`${calcBox} button:nth-of-type(13)`);
   await p.keyboard.type("12*3");
   await p.keyboard.press("Enter");
-  const calc = await p.$eval("[role=dialog][aria-label=Calculator]", (d) => d.innerText);
+  const calc = await p.$eval(calcBox, (d) => d.innerText);
   check("the calculator takes the keyboard: 12*3 Enter = 36", /\b36\b/.test(calc), calc.replace(/\s+/g, " "));
-  await p.keyboard.press("Escape");
-  check("Escape closes the calculator", !(await p.$("[role=dialog][aria-label=Calculator]")));
 
   // 3. Ctrl L locks the bar station; the name grid takes a typed PIN and Enter.
   await p.keyboard.down("Control");
