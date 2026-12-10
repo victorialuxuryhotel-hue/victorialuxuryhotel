@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/form";
 import { Stepper } from "@/components/ui/stepper";
+import { stayPrice } from "@/domain/pricing";
 import { bookingSource } from "@/domain/status";
 import type { CategoryRow } from "@/domain/views";
 import { formatNaira, nightsBetween, plural } from "@/lib/format";
@@ -15,6 +16,7 @@ import { localDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils/cn";
 import { createReservation, lookupGuestsByPhone, stayAvailability } from "@/server/reservations";
 import type { PhoneMatch, TypeAvailability } from "@/server/domain/staff-booking";
+import { PromoBox, type Promo } from "./promo-box";
 
 type Source = "walk_in" | "phone" | "whatsapp" | "staff";
 
@@ -92,7 +94,9 @@ export function ReservationForm({
   const setCategoryId = setPicked;
 
   const cat = active.find((c) => c.id === categoryId);
-  const total = cat && nights ? cat.nightlyRateKobo * nights : 0;
+  const [promo, setPromo] = useState<Promo | null>(null);
+  // The same sum the server makes (room less the promo), so the total shown is what the booking will owe.
+  const total = cat && nights ? stayPrice({ nightlyRateKobo: cat.nightlyRateKobo, nights, discountPct: promo?.percentOff ?? 0 }).totalKobo : 0;
   const tonight = checkIn === today;
 
   const pickGuest = (m: PhoneMatch) => {
@@ -149,6 +153,8 @@ export function ReservationForm({
               </>
             )}
             <Field label="Special requests" optional htmlFor="gr"><Textarea id="gr" name="specialRequests" rows={2} maxLength={1000} /></Field>
+            <PromoBox promo={promo} onChange={setPromo} serverError={err("promoCode")} />
+            <input type="hidden" name="promoCode" value={promo?.code ?? ""} />
           </div>
         </Card>
 
@@ -252,7 +258,7 @@ export function ReservationForm({
           <p className="min-w-0 text-sm text-ink-600">
             {cat && nights ? (
               <>
-                <span className="block truncate">{cat.name} · {plural(nights, "night")}</span>
+                <span className="block truncate">{cat.name} · {plural(nights, "night")}{promo ? ` · ${promo.percentOff}% off` : ""}</span>
                 <span className="block text-lg font-semibold tabular-nums text-navy-950">{formatNaira(total)}</span>
               </>
             ) : (
