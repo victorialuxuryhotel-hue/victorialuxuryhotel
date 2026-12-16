@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SignOutButton, useSignIn } from "@clerk/nextjs";
+import { SignOutButton, useClerk, useSignIn, useUser } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -14,9 +14,11 @@ function safeNext(next: string | undefined) {
 type ClerkFailure = { code?: string; longMessage?: string; errors?: ReadonlyArray<{ code?: string; longMessage?: string }> };
 
 /** Clerk API failures carry the specific code on `errors[0]`; the top-level code is generic. */
+const codeOf = (error: ClerkFailure) => error.errors?.[0]?.code ?? error.code;
+
 function friendly(error: ClerkFailure): string {
   const detail = error.errors?.[0];
-  const code = detail?.code ?? error.code;
+  const code = codeOf(error);
   const fallback = detail?.longMessage ?? error.longMessage;
   switch (code) {
     case "form_identifier_not_found":
@@ -27,6 +29,9 @@ function friendly(error: ClerkFailure): string {
       return "That code isn't right. Check it and try again.";
     case "verification_expired":
       return "That code has expired. Send a new one.";
+    case "session_exists":
+      // Someone signed in on this device in another tab meanwhile: the page now offers to switch.
+      return "Someone is already signed in on this device. Tap Sign in as someone else.";
     case "too_many_requests":
     case "user_locked":
       return "Too many tries. Wait a few minutes, then try again.";
@@ -37,6 +42,10 @@ function friendly(error: ClerkFailure): string {
 
 export function SignInPanel({ next }: { next?: string }) {
   const { signIn, fetchStatus } = useSignIn();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const { signOut } = useClerk();
+  const [switching, setSwitching] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +58,7 @@ export function SignInPanel({ next }: { next?: string }) {
 
   const finish = async () => {
     if (!signIn) return;
+    setFinishing(true); // signed in now: go on to the app without showing "is signed in on this device" first
     await signIn.finalize({
       navigate: ({ decorateUrl }) => {
         const url = decorateUrl(safeNext(next));
@@ -104,6 +114,33 @@ export function SignInPanel({ next }: { next?: string }) {
     if (signIn.status === "complete") return finish();
     setMessage("Something went wrong. Please try again.");
   };
+
+  // A shared device where someone is still signed in (the last waiter at the till, say): carry on as them, or
+  // sign them out here and sign in as yourself. Signing in on this device never signs anyone out elsewhere.
+  if (isLoaded && isSignedIn && step === "password" && !finishing) {
+    const name = user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "someone";
+    return (
+      <div className="space-y-4">
+        <p className="text-center text-sm text-ink-600">
+          <span className="font-semibold text-ink-900">{name}</span> is signed in on this device.
+        </p>
+        <Button size="lg" className="w-full" onClick={() => router.push(safeNext(next))}>Continue as {name}</Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          pending={switching}
+          onClick={() => {
+            setSwitching(true);
+            // Back to an empty sign-in form here (Clerk's default after signing out is the home page).
+            void signOut({ redirectUrl: `/login${next ? `?next=${encodeURIComponent(next)}` : ""}` });
+          }}
+        >
+          Sign in as someone else
+        </Button>
+      </div>
+    );
+  }
 
   if (step === "app") {
     return (
