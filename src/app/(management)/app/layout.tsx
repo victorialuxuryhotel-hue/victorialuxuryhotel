@@ -5,6 +5,7 @@ import { DeskTabs, MobileBar, Sidebar } from "@/components/management/nav";
 import { managementNav } from "@/components/management/nav-items";
 import { BrowserBanner, NoteBrowser } from "@/components/management/browser-check";
 import { ConnectionBanner } from "@/components/management/connection";
+import { FreshSession } from "@/components/management/fresh-session";
 import { IdleLock, StationLock } from "@/components/management/idle-lock";
 import { Shortcuts } from "@/components/management/shortcuts";
 import { StaffCard } from "@/components/management/staff-card";
@@ -87,6 +88,7 @@ function ViewAsBanner() {
 export default function ManagementLayout({ children }: LayoutProps<"/app">) {
   return (
     <ClerkProvider signInUrl="/login">
+      <FreshSession />
       <div className={`staff ${staffFont.variable} flex min-h-screen flex-1 flex-col bg-ivory-100`}>
         <Suspense fallback={<LoadingState label="Checking your access…" />}>
           <StaffShell>{children}</StaffShell>

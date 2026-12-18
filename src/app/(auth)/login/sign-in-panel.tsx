@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignOutButton, useClerk, useSignIn, useUser } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,16 @@ function friendly(error: ClerkFailure): string {
   }
 }
 
+const RETURN_KEY = "vl-auto-return";
+let leavingFor: string | null = null;
+const mayReturnNow = () => {
+  try {
+    return Date.now() - (Number(window.sessionStorage.getItem(RETURN_KEY)) || 0) >= 30_000;
+  } catch {
+    return false; // storage blocked: they tap Continue
+  }
+};
+
 export function SignInPanel({ next }: { next?: string }) {
   const { signIn, fetchStatus } = useSignIn();
   const { isLoaded, isSignedIn, user } = useUser();
@@ -47,6 +57,23 @@ export function SignInPanel({ next }: { next?: string }) {
   const [switching, setSwitching] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const router = useRouter();
+  // Sent here in the middle of work (a save or screen change went out with an expired sign-in token) while this
+  // browser is still signed in: go straight back, at most once every 30 seconds so a real problem can't loop.
+  const autoReturn = isLoaded && isSignedIn && Boolean(next) && !finishing && (leavingFor === next || mayReturnNow());
+  useEffect(() => {
+    if (!autoReturn || !next || leavingFor === next) return;
+    leavingFor = next;
+    try {
+      window.sessionStorage.setItem(RETURN_KEY, String(Date.now()));
+    } catch {
+      /* storage blocked */
+    }
+    router.replace(safeNext(next));
+  }, [autoReturn, next, router]);
+  // Leaving this page clears the marker, so a second bounce within 30 seconds stops here instead of looping.
+  useEffect(() => () => {
+    leavingFor = null;
+  }, []);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -117,6 +144,10 @@ export function SignInPanel({ next }: { next?: string }) {
 
   // A shared device where someone is still signed in (the last waiter at the till, say): carry on as them, or
   // sign them out here and sign in as yourself. Signing in on this device never signs anyone out elsewhere.
+  if (autoReturn) {
+    return <p className="text-center text-sm text-ink-600">Reconnecting…</p>;
+  }
+
   if (isLoaded && isSignedIn && step === "password" && !finishing) {
     const name = user?.firstName || user?.username || user?.primaryEmailAddress?.emailAddress || "someone";
     return (

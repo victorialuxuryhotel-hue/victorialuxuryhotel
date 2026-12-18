@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/choice";
@@ -34,9 +34,52 @@ function Section({ n, title, children, className }: { n: number; title: string; 
  * Walk-in (design X1; FUNCTIONALITY.md section 4): one screen from guest to checked in. Pay and check in saves
  * everything in one go; "Save without paying" holds the room type for the walk-in payment window (default 30 minutes).
  */
+/**
+ * What has been typed, kept in this tab until the walk-in is saved or discarded: if the screen is left by accident
+ * (a mis-tap, or the sign-in hiccup the app recovers from), coming back restores it. The booking's own id is kept too,
+ * so a save that went through just before leaving returns that booking instead of making a second one. The full ID
+ * number and the payment details are never kept.
+ */
+const DRAFT_KEY = "vl-walkin-draft";
+const DRAFT_HOURS = 2;
+type Draft = {
+  savedAt: number; tonight: string; requestId: string; phone: string; name: string; guest: PhoneMatch | null;
+  nights: number; guests: number; typeId: string | null; promo: Promo | null; card: Omit<Card, "idNumber">;
+};
+const draftListeners = new Set<() => void>();
+const subscribeDraft = (l: () => void) => {
+  draftListeners.add(l);
+  return () => void draftListeners.delete(l);
+};
+const rawDraft = () => {
+  try {
+    return window.sessionStorage.getItem(DRAFT_KEY);
+  } catch {
+    return null; // storage blocked
+  }
+};
+const parseDraft = (raw: string | null, tonight: string): Draft | null => {
+  try {
+    const d = JSON.parse(raw ?? "null") as Draft | null;
+    return d && d.tonight === tonight && Date.now() - d.savedAt < DRAFT_HOURS * 3_600_000 ? d : null;
+  } catch {
+    return null;
+  }
+};
+const writeDraft = (d: Draft | null) => {
+  try {
+    if (d) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    else window.sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* storage blocked: nothing kept */
+  }
+  draftListeners.forEach((l) => l());
+};
+const clearDraft = () => writeDraft(null);
+
 export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: RoomType[]; tonight: string; holdMinutes: number; pay: PaySettings; initial: TypeAvailability[] }) {
   const router = useRouter();
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [matches, setMatches] = useState<PhoneMatch[]>([]);
@@ -59,6 +102,30 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   const [promo, setPromo] = useState<Promo | null>(null);
   const [pending, start] = useTransition();
   const lookup = useRef(0);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const dirty = Boolean(phone.trim() || name.trim() || guest || typeId || promo || card.address.trim() || card.comingFrom.trim() || card.idNumber.trim());
+  // A walk-in left unsaved in this tab (server render: none).
+  const saved = parseDraft(useSyncExternalStore(subscribeDraft, rawDraft, () => null), tonight);
+  const restore = (d: Draft) => {
+    setRequestId(d.requestId);
+    setPhone(d.phone);
+    setName(d.name);
+    setGuest(d.guest);
+    setNights(d.nights);
+    setGuests(d.guests);
+    setTypeId(d.typeId);
+    setPromo(d.promo);
+    setCard({ ...emptyCard, ...d.card, idNumber: "" });
+    setRestored(true);
+  };
+
+  // Keep it as it's typed (only once something is typed, so an untouched screen never replaces a kept walk-in).
+  useEffect(() => {
+    if (!dirty) return;
+    const cardKept: Omit<Card, "idNumber"> = { idType: card.idType, address: card.address, comingFrom: card.comingFrom, nationality: card.nationality, purpose: card.purpose, rulesAccepted: card.rulesAccepted };
+    writeDraft({ savedAt: Date.now(), tonight, requestId, phone, name, guest, nights, guests, typeId, promo, card: cardKept });
+  }, [dirty, tonight, requestId, phone, name, guest, nights, guests, typeId, promo, card]);
 
   // Returning guest: look up by phone as it's typed.
   useEffect(() => {
@@ -105,6 +172,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
         card: paying ? cardToSend(card) : null,
       });
       if (r.ok) {
+        clearDraft();
         router.push(`/app/reservations/${r.data.id}${r.data.receiptNumber ? `?paid=${encodeURIComponent(r.data.receiptNumber)}` : ""}`);
         return;
       }
@@ -119,6 +187,16 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
       <div className="min-w-0 flex-1 space-y-4">
+        {saved && !dirty && !restored ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfd3f5] bg-[#eef4ff] px-4 py-3 text-sm text-navy-900">
+            <span>You have an unsaved walk-in{saved.guest?.name || saved.name ? <> for <span className="font-semibold">{saved.guest?.name || saved.name}</span></> : null}.</span>
+            <span className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={clearDraft}>Discard</Button>
+              <Button size="sm" onClick={() => restore(saved)}>Restore</Button>
+            </span>
+          </div>
+        ) : null}
+        {restored ? <p className="text-sm text-ink-600">Restored. Enter the ID number again; it&apos;s never kept.</p> : null}
         <Section n={1} title="Guest">
           <div className="flex flex-wrap gap-4">
             <Field label="Phone" htmlFor="phone" error={errors.phone?.[0]}>
@@ -262,7 +340,22 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
             <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdMinutes < 60 ? `${holdMinutes} min` : plural(Math.round(holdMinutes / 60), "hour")})</Button>
           </div>
         </Section>
-        <div className="text-center"><Link href="/app/today" className={buttonStyles({ variant: "ghost" })}>Cancel</Link></div>
+        {/* Kept well away from Save without paying, and it asks first: a mis-tap used to throw the whole walk-in away. */}
+        <div className="mt-6 text-center">
+          {confirmDiscard ? (
+            <div role="alert" className="space-y-2 rounded-xl border border-hairline bg-white p-3 text-sm text-ink-800">
+              <p>Discard this walk-in? What you&apos;ve typed will be lost.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" className="w-full" onClick={() => setConfirmDiscard(false)}>Keep it</Button>
+                <Button variant="danger" className="w-full" onClick={() => { clearDraft(); router.push("/app/today"); }}>Discard</Button>
+              </div>
+            </div>
+          ) : dirty ? (
+            <Button variant="ghost" onClick={() => setConfirmDiscard(true)}>Cancel</Button>
+          ) : (
+            <Link href="/app/today" className={buttonStyles({ variant: "ghost" })}>Cancel</Link>
+          )}
+        </div>
       </aside>
     </div>
   );
