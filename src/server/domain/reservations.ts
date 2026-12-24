@@ -121,7 +121,10 @@ async function createReservation(db: Db, actor: Actor, input: CreateInput): Prom
   if (!cat || !cat.is_active) throw new AppError("NOT_FOUND", "That room type is not available for booking.");
   if (input.guests > cat.max_occupancy) throw new AppError("VALIDATION", `${cat.name} sleeps up to ${cat.max_occupancy} guests.`);
   const unavailable = new AppError("UNAVAILABLE", `Sorry, ${cat.name} is no longer available for those dates.`);
-  if ((await freeUnits(db, cat.id, input.checkIn, input.checkOut)) <= 0) throw unavailable;
+  // A form sent twice (a double tap, slow Wi-Fi) is answered further down with the booking already made: it must
+  // not be told the room it holds itself is gone.
+  const sentBefore = input.requestId ? Boolean(await first(db, "SELECT 1 FROM reservations WHERE id = ?", input.requestId)) : false;
+  if (!sentBefore && (await freeUnits(db, cat.id, input.checkIn, input.checkOut)) <= 0) throw unavailable;
 
   const email = input.email?.trim().toLowerCase() || null;
   const phone = input.phone?.trim() || null;
@@ -262,6 +265,47 @@ export async function createStaffReservation(
   const settings = await first<{ staff_hold_hours: number }>(db, "SELECT staff_hold_hours FROM hotel_settings WHERE id = 1");
   const res = await createReservation(db, actor, { ...input, createdBy: actor.id, holdMinutes: (settings?.staff_hold_hours ?? 24) * 60 });
   return { id: res.id, reference: res.reference };
+}
+
+export const MAX_ROOMS_PER_BOOKING = 8;
+
+/**
+ * Several rooms for one guest in one go (a family, a company group): one booking per room, same guest, dates, type
+ * and promo code, so each room is checked in, moved, extended and checked out on its own. All the rooms must be free
+ * before any is booked. `requestIds` are the form's own ids, one per room: sending the form again returns the same
+ * bookings instead of making more.
+ */
+export async function createStaffReservations(
+  db: Db,
+  actor: Actor,
+  input: Omit<CreateInput, "createdBy" | "holdMinutes" | "source" | "requestId"> & { source: Exclude<ReservationRow["source"], "website"> | "website" },
+  requestIds: string[],
+): Promise<{ id: string; reference: string }[]> {
+  requireRole(actor, ALL_STAFF);
+  const rooms = requestIds.length;
+  if (rooms < 1 || rooms > MAX_ROOMS_PER_BOOKING || new Set(requestIds).size !== rooms) throw new AppError("VALIDATION", `Book 1 to ${MAX_ROOMS_PER_BOOKING} rooms at a time.`, { fieldErrors: { rooms: [`1 to ${MAX_ROOMS_PER_BOOKING}`] } });
+  if (rooms > 1) {
+    const already = await first(db, "SELECT 1 FROM reservations WHERE id = ?", requestIds[0]);
+    const free = await freeUnits(db, input.categoryId, input.checkIn, input.checkOut);
+    if (!already && free < rooms) {
+      throw new AppError("UNAVAILABLE", free <= 0 ? "That room type is full for those dates." : `Only ${free} of that room type ${free === 1 ? "is" : "are"} free for those dates. Book ${free}, or choose another type for the rest.`, { fieldErrors: { rooms: [`Only ${free} free`] } });
+    }
+  }
+  const made: { id: string; reference: string }[] = [];
+  let guestId = input.guestId ?? null;
+  for (const [i, requestId] of requestIds.entries()) {
+    const one = await createStaffReservation(db, actor, {
+      ...input,
+      guestId,
+      requestId,
+      preferredRoomId: i === 0 ? input.preferredRoomId : null,
+      specialRequests: rooms > 1 ? [`Room ${i + 1} of ${rooms} booked together`, input.specialRequests?.trim()].filter(Boolean).join(". ") : input.specialRequests,
+    });
+    made.push(one);
+    // The rooms after the first go to the same guest record (no second copy of the guest).
+    guestId ??= (await first<{ guest_id: string }>(db, "SELECT guest_id FROM reservations WHERE id = ?", one.id))?.guest_id ?? null;
+  }
+  return made;
 }
 
 type RoomRow = { id: string; room_number: string; category_id: string; service_status: string; readiness: string; is_active: number; version: number };
@@ -536,6 +580,46 @@ export async function updateReservationDetails(db: Db, actor: Actor, reservation
       db.prepare("UPDATE reservations SET guest_count = ?, special_requests = ? WHERE id = ?").bind(guests, specialRequests?.trim() || null, res.id),
       activity(db, "reservation.updated", "reservation", res.id, `${res.reference} details updated`, { guest_count: guests }),
     ]);
+  });
+}
+
+/**
+ * Add, change or remove the promo code on a booking that hasn't ended (owner's decision, 24 Dec: the desk corrects a
+ * code that was left off or typed wrong). The discount is the code's percentage of the room total, as when booking.
+ * Nothing already paid is rewritten: if the guest has paid more than the new total, the booking is flagged with the
+ * refund due; if less, the difference is owed and check-in/check-out wait for it as usual.
+ */
+export async function setReservationPromo(db: Db, actor: Actor, reservationId: string, typed: string | null): Promise<{ discountKobo: number; balanceKobo: number; code: string | null }> {
+  requireRole(actor, ALL_STAFF);
+  const code = typed?.trim().toUpperCase() || null;
+  return retryOnStale(async () => {
+    const res = await loadReservation(db, reservationId);
+    if (!["pending_payment", "confirmed", "checked_in"].includes(res.status)) throw new AppError("INVALID_TRANSITION", "This booking has ended, so its promo code can't change.");
+    if (await first(db, "SELECT 1 FROM reservation_changes WHERE reservation_id = ? AND status = 'pending'", res.id)) throw new AppError("CONFLICT", "A date or room change is waiting for payment on this booking. Take that payment or cancel the change first.");
+    const now = await first<{ promo_code: string | null; discount_kobo: number }>(db, "SELECT promo_code, discount_kobo FROM reservations WHERE id = ?", res.id);
+    if ((now?.promo_code ?? null) === code) throw new AppError("VALIDATION", code ? `${code} is already on this booking.` : "This booking has no promo code.", { fieldErrors: { promoCode: ["No change"] } });
+    const promo = code ? await validPromo(db, code) : null;
+    const pct = promo?.percent_off ?? 0;
+    const discountKobo = Math.round((res.total_amount_kobo * pct) / 100);
+    const paid = await netPaid(db, res.id);
+    const due = res.total_amount_kobo + res.extras_kobo + res.room_change_kobo - discountKobo;
+    const balance = due - paid;
+    const what = code ? `promo ${code} (${pct}% off, ${naira(discountKobo)})${now?.promo_code ? ` in place of ${now.promo_code}` : " added"}` : `promo ${now?.promo_code} removed`;
+    const stmts: Stmt[] = [
+      assertVersion(db, "reservations", res.id, res.version),
+      db.prepare("UPDATE reservations SET promo_code = ?, discount_pct = ?, discount_kobo = ? WHERE id = ?").bind(code, pct, discountKobo, res.id),
+    ];
+    // The count of uses moves with the code (the insert trigger only counts new bookings).
+    if (code) stmts.push(db.prepare("UPDATE promo_codes SET used_count = used_count + 1 WHERE code = ?").bind(code));
+    if (now?.promo_code) stmts.push(db.prepare("UPDATE promo_codes SET used_count = max(0, used_count - 1) WHERE code = ?").bind(now.promo_code));
+    if (balance < 0) stmts.push(db.prepare("UPDATE reservations SET attention_reason = ? WHERE id = ?").bind(`Promo changed after payment: ${naira(-balance)} is due back to the guest. For the general manager to approve.`, res.id));
+    stmts.push(
+      activity(db, "reservation.promo_changed", "reservation", res.id, `${res.reference}: ${what}. ${balance > 0 ? `${naira(balance)} now owed` : balance < 0 ? `${naira(-balance)} due back to the guest` : "Nothing owed"}`, {
+        promo_code: code, previous_promo_code: now?.promo_code ?? null, discount_kobo: discountKobo, previous_discount_kobo: now?.discount_kobo ?? 0,
+      }),
+    );
+    await writeBatch(db, actor, stmts);
+    return { discountKobo, balanceKobo: balance, code };
   });
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Check, UserRound } from "lucide-react";
+import { Check, Minus, Plus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/form";
@@ -47,6 +47,10 @@ export function ReservationForm({
   const [state, action, pending] = useActionState(createReservation, null);
   // One id per form: a double tap or a retry after a timeout returns the same booking, not a second hold.
   const [requestId] = useState(() => crypto.randomUUID());
+  // Several rooms for one guest: one booking each, each with its own id so a retry never makes extra bookings.
+  const MAX_ROOMS = 8;
+  const [moreIds] = useState(() => Array.from({ length: MAX_ROOMS - 1 }, () => crypto.randomUUID()));
+  const [roomsWanted, setRoomsWanted] = useState(1);
   const err = (n: string) => (state && !state.ok ? state.fieldErrors?.[n]?.[0] : undefined);
   const active = categories.filter((c) => c.isActive);
 
@@ -96,7 +100,11 @@ export function ReservationForm({
   const cat = active.find((c) => c.id === categoryId);
   const [promo, setPromo] = useState<Promo | null>(null);
   // The same sum the server makes (room less the promo), so the total shown is what the booking will owe.
-  const total = cat && nights ? stayPrice({ nightlyRateKobo: cat.nightlyRateKobo, nights, discountPct: promo?.percentOff ?? 0 }).totalKobo : 0;
+  const freeNow = categoryId ? freeOf(categoryId) : undefined;
+  const mostRooms = Math.max(1, Math.min(MAX_ROOMS, freeNow ?? MAX_ROOMS));
+  const rooms = Math.min(roomsWanted, mostRooms);
+  const perRoom = cat && nights ? stayPrice({ nightlyRateKobo: cat.nightlyRateKobo, nights, discountPct: promo?.percentOff ?? 0 }).totalKobo : 0;
+  const total = perRoom * rooms;
   const tonight = checkIn === today;
 
   const pickGuest = (m: PhoneMatch) => {
@@ -160,7 +168,7 @@ export function ReservationForm({
 
         <Card>
           <CardHeader title="Stay" />
-          <div className="grid gap-5 p-5 sm:grid-cols-3">
+          <div className="grid gap-5 p-5 sm:grid-cols-2">
             <Field label="Check-in" htmlFor="nci" error={err("checkIn")}>
               <Input
                 id="nci"
@@ -179,8 +187,20 @@ export function ReservationForm({
             <Field label="Check-out" htmlFor="nco" error={err("checkOut")}>
               <Input id="nco" name="checkOut" type="date" min={checkIn ? addDays(checkIn, 1) : today} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} required />
             </Field>
-            <Field label="Guests" htmlFor="ng" error={err("guests")}>
+            <Field label={rooms > 1 ? "Guests in each room" : "Guests"} htmlFor="ng" error={err("guests")}>
               <Stepper id="ng" name="guests" max={cat?.maxOccupancy ?? 20} unit={["guest", "guests"]} />
+            </Field>
+            <Field label="Rooms" htmlFor="nr" error={err("rooms")} hint={rooms > 1 ? "One booking per room, same guest and dates." : undefined}>
+              <div className="flex h-11.5 items-center justify-between rounded-md border border-ink-300 bg-ivory-50 pl-3 md:h-10">
+                <output id="nr" aria-live="polite" className="text-base tabular-nums text-ink-900 md:text-sm">{rooms} {rooms === 1 ? "room" : "rooms"}</output>
+                <span className="flex h-full">
+                  <button type="button" aria-label="Fewer rooms" aria-controls="nr" disabled={rooms <= 1} onClick={() => setRoomsWanted(rooms - 1)} className="flex h-full w-11 items-center justify-center text-navy-700 disabled:text-ink-300"><Minus className="size-4" aria-hidden /></button>
+                  <button type="button" aria-label="More rooms" aria-controls="nr" disabled={rooms >= mostRooms} onClick={() => setRoomsWanted(rooms + 1)} className="flex h-full w-11 items-center justify-center border-l border-ink-300 text-navy-700 disabled:text-ink-300"><Plus className="size-4" aria-hidden /></button>
+                </span>
+              </div>
+              <input type="hidden" name="rooms" value={rooms} />
+              <input type="hidden" name="moreRequestIds" value={moreIds.slice(0, rooms - 1).join(",")} />
+              {rooms > 1 && rooms >= mostRooms && freeNow !== undefined && freeNow < MAX_ROOMS ? <p className="mt-1 text-xs text-ink-500">Only {freeNow} of this type {freeNow === 1 ? "is" : "are"} free for these dates.</p> : null}
             </Field>
           </div>
           {askedRoom && askedRoom.categoryId === categoryId ? (
@@ -258,7 +278,7 @@ export function ReservationForm({
           <p className="min-w-0 text-sm text-ink-600">
             {cat && nights ? (
               <>
-                <span className="block truncate">{cat.name} · {plural(nights, "night")}{promo ? ` · ${promo.percentOff}% off` : ""}</span>
+                <span className="block truncate">{rooms > 1 ? `${rooms} × ` : ""}{cat.name} · {plural(nights, "night")}{promo ? ` · ${promo.percentOff}% off` : ""}</span>
                 <span className="block text-lg font-semibold tabular-nums text-navy-950">{formatNaira(total)}</span>
               </>
             ) : (
@@ -266,11 +286,17 @@ export function ReservationForm({
             )}
           </p>
           <div className="flex shrink-0 gap-2">
-            <Button type="submit" name="next" value="reservation" variant="secondary" pending={pending} className="hidden sm:inline-flex">Create only</Button>
-            <Button type="submit" name="next" value="payment" size="lg" pending={pending} disabled={!cat || !nights} className="px-4 whitespace-nowrap min-[360px]:px-6">
-              <span className="min-[360px]:hidden">Create &amp; pay</span>
-              <span className="hidden min-[360px]:inline">Create &amp; take payment</span>
-            </Button>
+            {rooms > 1 ? (
+              <Button type="submit" name="next" value="reservation" size="lg" pending={pending} disabled={!cat || !nights} className="px-4 whitespace-nowrap min-[360px]:px-6">Book {rooms} rooms</Button>
+            ) : (
+              <>
+                <Button type="submit" name="next" value="reservation" variant="secondary" pending={pending} className="hidden sm:inline-flex">Create only</Button>
+                <Button type="submit" name="next" value="payment" size="lg" pending={pending} disabled={!cat || !nights} className="px-4 whitespace-nowrap min-[360px]:px-6">
+                  <span className="min-[360px]:hidden">Create &amp; pay</span>
+                  <span className="hidden min-[360px]:inline">Create &amp; take payment</span>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>

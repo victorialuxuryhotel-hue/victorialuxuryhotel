@@ -26,6 +26,7 @@ import {
   NoShowButton,
   OverrideForm,
   PendingChangeCard,
+  PromoForm,
   ResolveAttentionForm,
   type RoomOption,
 } from "./reservation-actions";
@@ -224,6 +225,7 @@ export function ReservationDetailView({
                 <Collapsible id="change-stay" collapseWide title={r.status === "pending_payment" ? "Change dates" : "Change dates or room"}>
                   <DetailsForm reservationId={r.id} guests={r.guests} specialRequests={r.specialRequests} maxGuests={maxGuests} />
                   <ChangeDatesForm reservationId={r.id} checkIn={r.checkIn} checkOut={r.checkOut} inHouse={r.status === "checked_in"} />
+                  <PromoForm reservationId={r.id} current={r.promoCode} />
                   {r.status === "pending_payment" ? (
                     <p className="border-t border-hairline bg-ivory-50 px-5 py-4 text-sm text-ink-600">A room is given automatically once the booking is paid.</p>
                   ) : (

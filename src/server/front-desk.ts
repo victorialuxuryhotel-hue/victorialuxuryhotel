@@ -57,11 +57,11 @@ export async function checkOutInfo(reservationId: string): Promise<ActionResult<
   }
 }
 
-export async function checkOutGuest(input: { reservationId: string; keyReturned: boolean; leaveOwingReason?: string }): Promise<ActionResult<{ balance: number; undoId: number | null }>> {
+export async function checkOutGuest(input: { reservationId: string; keyReturned: boolean; leaveOwingReason?: string; waiveExtraNightsReason?: string }): Promise<ActionResult<{ balance: number; undoId: number | null }>> {
   try {
     const staff = await authorize("reservations.manage");
-    const v = z.object({ reservationId: recordId(), keyReturned: z.boolean(), leaveOwingReason: z.string().max(300).optional() }).parse(input);
-    const r = await desk.checkOutGuest(await getDb(), actorOf(staff), v.reservationId, { keyReturned: v.keyReturned, leaveOwingReason: v.leaveOwingReason ?? null });
+    const v = z.object({ reservationId: recordId(), keyReturned: z.boolean(), leaveOwingReason: z.string().max(300).optional(), waiveExtraNightsReason: z.string().max(300).optional() }).parse(input);
+    const r = await desk.checkOutGuest(await getDb(), actorOf(staff), v.reservationId, { keyReturned: v.keyReturned, leaveOwingReason: v.leaveOwingReason ?? null, waiveExtraNightsReason: v.waiveExtraNightsReason ?? null });
     refresh();
     return ok(r);
   } catch (err) {
