@@ -47,12 +47,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Export the live database (output hidden)
+      - name: Export the live database (output redacted on error)
         run: |
-          test -n "$BACKUP_PASSPHRASE"
+          test -n "$BACKUP_PASSPHRASE" || { echo "::error::BACKUP_PASSPHRASE is empty"; exit 1; }
+          echo "Token length: ${#CLOUDFLARE_API_TOKEN}, Account ID length: ${#CLOUDFLARE_ACCOUNT_ID}"
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is empty"; exit 1; }
           mkdir -p "$RUNNER_TEMP/backup"
-          pnpm exec wrangler d1 export victoria-hotel-db --remote --output "$RUNNER_TEMP/backup/backup.sql" > /dev/null 2>&1
-          test -s "$RUNNER_TEMP/backup/backup.sql"
+          if ! pnpm exec wrangler d1 export victoria-hotel-db --remote --output "$RUNNER_TEMP/backup/backup.sql" > "$RUNNER_TEMP/backup/export.log" 2>&1; then
+            echo "::error::wrangler d1 export failed:"
+            sed -E 's|https?://[^[:space:]"]+|[REDACTED_URL]|g' "$RUNNER_TEMP/backup/export.log"
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/backup/backup.sql" || { echo "::error::Export file is empty"; exit 1; }
           echo "Exported $(wc -c < "$RUNNER_TEMP/backup/backup.sql") bytes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Encrypt
