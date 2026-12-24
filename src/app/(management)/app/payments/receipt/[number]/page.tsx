@@ -68,7 +68,7 @@ async function Content({ params }: { params: Promise<{ number: string }> }) {
 export default function ReceiptPage(props: PageProps<"/app/payments/receipt/[number]">) {
   return (
     <>
-      <div className="print:hidden"><PageHeader title="Receipt" actions={<PrintButton />} /></div>
+      <div className="print:hidden"><PageHeader back="/app/receipts" title="Receipt" actions={<PrintButton />} /></div>
       <div className="px-4 py-8 lg:px-8 print:p-0"><Suspense fallback={<LoadingState />}><Content params={props.params} /></Suspense></div>
     </>
   );

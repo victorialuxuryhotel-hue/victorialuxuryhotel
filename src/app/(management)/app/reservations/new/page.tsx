@@ -32,7 +32,7 @@ async function Content({ searchParams }: { searchParams: Search }) {
 export default function NewReservationPage({ searchParams }: { searchParams: Search }) {
   return (
     <>
-      <PageHeader title="New booking" description="Walk-in, phone or WhatsApp bookings." />
+      <PageHeader back="/app/reservations" title="New booking" description="Walk-in, phone or WhatsApp bookings." />
       <Suspense fallback={<LoadingState />}><Content searchParams={searchParams} /></Suspense>
     </>
   );

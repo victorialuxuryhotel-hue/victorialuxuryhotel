@@ -66,7 +66,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 export default function GuestBillPage(props: PageProps<"/app/reservations/[id]/bill">) {
   return (
     <>
-      <div className="print:hidden"><PageHeader title="Guest bill" actions={<PrintButton />} /></div>
+      <div className="print:hidden"><PageHeader back="/app/reservations" title="Guest bill" actions={<PrintButton />} /></div>
       <div className="px-4 py-8 lg:px-8 print:p-0"><Suspense fallback={<LoadingState />}><Content params={props.params} /></Suspense></div>
     </>
   );

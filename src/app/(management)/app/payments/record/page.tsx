@@ -42,6 +42,11 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         </p>
       ) : null}
       <OfflinePaymentForm reservation={r} today={today} settings={settings} />
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+        <span className="mr-1 text-sm text-ink-600">Something wrong with the booking?</span>
+        <Link href={`/app/reservations/${r.id}#change-stay`} className={buttonStyles({ variant: "secondary", size: "sm" })}>Edit booking</Link>
+        <Link href={`/app/reservations/${r.id}`} className={buttonStyles({ variant: "ghost", size: "sm" })}>Open booking</Link>
+      </div>
     </Card>
   );
 }
@@ -49,7 +54,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
 export default function RecordPaymentPage(props: PageProps<"/app/payments/record">) {
   return (
     <>
-      <PageHeader title="Take payment" description="Cash, transfer or POS taken at the hotel" />
+      <PageHeader back="/app/reservations?tab=awaiting" title="Take payment" description="Cash, transfer or POS taken at the hotel" />
       <div className="px-4 py-6 lg:px-8"><Suspense fallback={<LoadingState />}><Content searchParams={props.searchParams} /></Suspense></div>
     </>
   );
