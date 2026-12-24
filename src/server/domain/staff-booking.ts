@@ -6,6 +6,33 @@ import { freeUnits, stayEndSql, validateStay } from "./inventory";
 
 export type PhoneMatch = { id: string; name: string; phone: string | null; email: string | null; stays: number };
 
+const STAYS = "(SELECT count(*) FROM reservations r WHERE r.guest_id = g.id AND r.status IN ('confirmed', 'checked_in', 'checked_out'))";
+
+/** A returning guest found by name (3 letters or more): every word typed must be in the name. Most stays first. */
+export async function findGuestsByName(db: Db, actor: Actor, typed: string): Promise<PhoneMatch[]> {
+  requireRole(actor, ALL_STAFF);
+  const words = typed.replace(/[%_\\]/g, "").trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  if (words.join("").length < 3) return [];
+  return all<PhoneMatch>(
+    db,
+    `SELECT g.id, g.full_name AS name, g.phone, g.email, ${STAYS} AS stays
+     FROM guests g WHERE ${words.map(() => "g.full_name LIKE ?").join(" AND ")}
+     ORDER BY stays DESC, g.created_at DESC LIMIT 5`,
+    ...words.map((w) => `%${w}%`),
+  );
+}
+
+/** The registration card from the guest's most recent stay (last 4 of the ID only), to fill the next one. */
+export async function lastRegistrationOf(db: Db, actor: Actor, guestId: string): Promise<{ idType: string; idLast4: string; address: string; comingFrom: string; nationality: string; purpose: string } | null> {
+  requireRole(actor, ALL_STAFF);
+  return first(
+    db,
+    `SELECT x.id_type AS idType, x.id_last4 AS idLast4, x.address, x.coming_from AS comingFrom, x.nationality, x.purpose
+     FROM guest_registrations x JOIN reservations r ON r.id = x.reservation_id WHERE r.guest_id = ? ORDER BY x.created_at DESC LIMIT 1`,
+    guestId,
+  );
+}
+
 export async function findGuestsByPhone(db: Db, actor: Actor, typed: string): Promise<PhoneMatch[]> {
   requireRole(actor, ALL_STAFF);
   if (localDigits(typed).length < 7) return [];
@@ -34,7 +61,7 @@ export type TypeAvailability = { categoryId: string; free: number; rooms: FreeRo
 // A Paystack payment started in the last 2 hours and not finished: the guest may be paying right now.
 const PAYING_NOW = `EXISTS (SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.provider = 'paystack' AND p.status = 'pending'
   AND p.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 hours'))`;
-const ANY_MONEY = `EXISTS (SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.status = 'success')`;
+const ANY_MONEY = `EXISTS (SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.status = 'successful')`;
 
 export async function availabilityForStay(db: Db, actor: Actor, checkIn: string, checkOut: string): Promise<TypeAvailability[]> {
   requireRole(actor, ALL_STAFF);

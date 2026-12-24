@@ -5,7 +5,7 @@
 import { AppError } from "@/lib/errors";
 import { formatNaira } from "@/lib/format";
 import { dbErrorToken } from "../db-errors";
-import { activity, ALL_STAFF, first, MONEY_APPROVERS, requireRole, retryOnStale, writeBatch, assertVersion, type Actor, type Db, type Stmt } from "../db";
+import { activity, ALL_STAFF, first, requireRole, retryOnStale, writeBatch, assertVersion, type Actor, type Db, type Stmt } from "../db";
 import { datesConflicts, datesStatements, dueOf, loadReservation, netPaid, roomMoveStatements, type ReservationRow } from "./reservations";
 
 export type ChangeRow = {
@@ -102,11 +102,12 @@ export async function cancelChange(db: Db, actor: Actor, changeId: string): Prom
 }
 
 /**
- * The General Manager or Owner can let a change take effect before it's paid, with a reason.
- * The amount is then owed, and check-out is refused until it is paid (rule I3).
+ * Any desk staff can let a change take effect before it's paid, with a reason (a guest who has already stayed the
+ * extra nights, say). Owner's decision, 24 Dec: standard corrections shouldn't wait for a manager. The money stays
+ * safe: the amount is owed, and check-out is refused until it is paid or a manager leaves it owing (rule I3).
  */
 export async function applyChangeWithoutPayment(db: Db, actor: Actor, changeId: string, reason: string): Promise<void> {
-  requireRole(actor, MONEY_APPROVERS);
+  requireRole(actor, ALL_STAFF);
   const why = (reason ?? "").trim();
   if (why.length < 5) throw new AppError("VALIDATION", "Give a reason (it's saved in Activity).");
   await retryOnStale(async () => {

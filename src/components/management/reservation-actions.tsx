@@ -132,7 +132,7 @@ export function AssignRoomForm({
       const number = rooms.find((r) => r.id === chosen)?.number;
       feedback({
         message: d.pendingChangeId
-          ? `Room ${number ?? ""} costs ${formatNaira(d.chargeKobo)} more. Take the payment and the guest moves straight away.`
+          ? `Room ${number ?? ""} costs ${formatNaira(d.chargeKobo)} more. Take the payment, or apply it now (the guest pays before check-out), at the top of the page.`
           : number ? `${current ? "Moved to" : "Assigned"} Room ${number}.` : "Room updated.",
         undo: d.undoId ? { reservationId, undoId: d.undoId } : undefined,
       });
@@ -251,9 +251,17 @@ export function ChangeDatesForm({ reservationId, checkIn: ci, checkOut: co, inHo
         <p className="text-xs text-ink-500">Availability is re-checked and the total re-priced at the rate agreed at booking.</p>
         {state && !state.ok ? <FormMessage>{state.message}</FormMessage> : null}
         {state?.ok ? (
-          <FormMessage tone="success">
-            {state.data?.pendingChangeId ? `These dates cost ${formatNaira(state.data.chargeKobo)} more. Take the payment and they apply straight away.` : "Dates updated."}
-          </FormMessage>
+          state.data?.pendingChangeId ? (
+            // The next step sits right here, not only in the card at the top of the page (staff saw a figure and no button).
+            <div className="space-y-3 rounded-xl border border-gold-300 bg-gold-50 p-3">
+              <p className="font-medium text-ink-900">These dates cost {formatNaira(state.data.chargeKobo)} more.</p>
+              <p className="text-ink-700">Take the payment and they apply straight away. Or apply them now and take the payment before check-out.</p>
+              <TakePaymentLink reservationId={reservationId} balanceKobo={state.data.chargeKobo} />
+              <ApplyNowForm changeId={state.data.pendingChangeId} amountKobo={state.data.chargeKobo} />
+            </div>
+          ) : (
+            <FormMessage tone="success">Dates updated.</FormMessage>
+          )
         ) : null}
       </form>
     </details>
@@ -273,20 +281,38 @@ export function ResolveAttentionForm({ reservationId }: { reservationId: string 
   );
 }
 
-/** A change that costs more, waiting for its payment: pay it (the main action), cancel it, or (General Manager or Owner) apply it first. */
+/**
+ * Apply a change before it's paid, with a reason (saved in Activity). Any desk staff since 24 Dec: the guest then
+ * owes the amount and can't be checked out until it's paid or a manager leaves it owing.
+ */
+export function ApplyNowForm({ changeId, amountKobo }: { changeId: string; amountKobo: number }) {
+  const [state, action, pending] = useActionState(applyChangeUnpaid, null);
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm font-medium text-navy-800">Apply now, guest pays before check-out</summary>
+      <form action={action} onSubmit={keepValues(action)} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
+        <input type="hidden" name="changeId" value={changeId} />
+        <Input name="reason" required minLength={5} placeholder="Why (e.g. guest already stayed, paying at check-out)" className="flex-1 bg-ivory-50" aria-label="Reason" />
+        <Button type="submit" variant="secondary" pending={pending}>Apply now</Button>
+      </form>
+      <p className="mt-1 text-xs text-ink-500">The guest then owes {formatNaira(amountKobo)} and can&apos;t check out until it&apos;s paid. Saved in Activity.</p>
+      {state && !state.ok ? <FormMessage>{state.message}</FormMessage> : null}
+      {state?.ok ? <FormMessage tone="success">Applied. {formatNaira(amountKobo)} is now owed.</FormMessage> : null}
+    </details>
+  );
+}
+
+/** A change that costs more, waiting for its payment: pay it (the main action), cancel it, or apply it now and pay before check-out. */
 export function PendingChangeCard({
   reservationId,
   change,
   owedKobo,
-  canApprove,
 }: {
   reservationId: string;
   change: { id: string; description: string; amountKobo: number };
   owedKobo: number;
-  canApprove: boolean;
 }) {
   const [cancelState, cancelAction, cancelling] = useActionState(cancelPendingChange, null);
-  const [approveState, approveAction, approving] = useActionState(applyChangeUnpaid, null);
   return (
     <div className="rounded-xl border border-gold-300 bg-gold-50 p-4 text-sm">
       <p className="font-medium text-ink-900">Waiting for payment: {change.description}</p>
@@ -299,18 +325,7 @@ export function PendingChangeCard({
         </form>
       </div>
       {cancelState && !cancelState.ok ? <FormMessage>{cancelState.message}</FormMessage> : null}
-      {canApprove ? (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-sm font-medium text-navy-800">Apply now, before payment (General Manager or Owner)</summary>
-          <form action={approveAction} onSubmit={keepValues(approveAction)} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
-            <input type="hidden" name="changeId" value={change.id} />
-            <Input name="reason" required minLength={5} placeholder="Why it can't wait (saved in Activity)" className="flex-1 bg-ivory-50" aria-label="Reason" />
-            <Button type="submit" variant="secondary" pending={approving}>Apply before payment</Button>
-          </form>
-          <p className="mt-1 text-xs text-ink-500">The guest then owes {formatNaira(change.amountKobo)} and can&apos;t check out until it&apos;s paid.</p>
-          {approveState && !approveState.ok ? <FormMessage>{approveState.message}</FormMessage> : null}
-        </details>
-      ) : null}
+      <div className="mt-3"><ApplyNowForm changeId={change.id} amountKobo={change.amountKobo} /></div>
     </div>
   );
 }

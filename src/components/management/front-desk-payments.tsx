@@ -35,6 +35,7 @@ export function FrontDeskPayments({
   receiptHref = (n) => `/app/payments/receipt/${n}`,
   confirmHref,
   pager,
+  search,
 }: {
   view: "today" | "mine" | "all";
   rows: ListedRow[];
@@ -46,6 +47,8 @@ export function FrontDeskPayments({
   /** Payments to confirm, for those who can open it. */
   confirmHref?: string;
   pager?: ReactNode;
+  /** A search is showing: its words, for the empty message. The note about older payments is left out. */
+  search?: string;
 }) {
   const t = summary?.totals;
   const taken = t ? t.cash + t.transfer + t.cardOnline + t.pos + t.other : 0;
@@ -75,7 +78,7 @@ export function FrontDeskPayments({
 
       <PaymentList
         leading={
-          view !== "all" ? (
+          view !== "all" && !search ? (
             <nav aria-label="Which payments" className="flex w-[200px] gap-1 rounded-lg bg-[#eae7df] p-1">
               {seg("today", "Today")}
               {seg("mine", "Mine")}
@@ -85,11 +88,11 @@ export function FrontDeskPayments({
         rows={rows.map((p) => ({ ...p, href: reservationHref(p), receiptHref: p.receiptNumber ? receiptHref(p.receiptNumber) : undefined }))}
         todayOnly={view === "today"}
         staffId={staffId}
-        empty={view === "today" ? "No payments yet today" : view === "mine" ? "You haven't recorded any payments" : "No payments yet"}
+        empty={search ? `No payments match “${search}”. Try the guest's name, phone, booking reference or receipt number.` : view === "today" ? "No payments yet today" : view === "mine" ? "You haven't recorded any payments" : "No payments yet"}
         footer={pager}
       />
 
-      {view !== "all" ? (
+      {view !== "all" && !search ? (
         <p className="text-sm text-[#5b6372]">
           Older payments are in Reports, which managers can open. To find a guest&apos;s past payment, open their booking.
         </p>

@@ -61,7 +61,8 @@ function Controls({ tab, range, dept, hotelOnly, pick }: { tab: Tab; range: Repo
   const segment = (active: boolean) =>
     cn("flex h-10 items-center whitespace-nowrap rounded-md px-4 text-[15px] font-semibold", active ? "bg-white text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.12)]" : "text-ink-600 hover:text-ink-900");
   return (
-    <div className="space-y-3">
+    // Stays at the top while a long report scrolls underneath, so the period is always in view and one tap away.
+    <div className="sticky top-0 z-20 -mx-4 border-b border-hairline bg-ivory-100/95 px-4 py-2.5 backdrop-blur lg:-mx-8 lg:px-8 space-y-3">
     <div className="flex flex-wrap items-center gap-3">
       <nav aria-label="Period" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-[#eae7df] p-1">
         {(["today", "week", "14d", "month"] as const).map((r) => (
@@ -77,7 +78,7 @@ function Controls({ tab, range, dept, hotelOnly, pick }: { tab: Tab; range: Repo
         <Form action="/app/reports">
           <input type="hidden" name="tab" value={tab} />
           {dept ? <input type="hidden" name="dept" value={dept} /> : null}
-          <AutoSubmitSelect name="range" defaultValue={range && months.includes(range) ? range : ""} aria-label="Earlier month" className="w-48">
+          <AutoSubmitSelect name="range" defaultValue={range && months.includes(range) ? range : ""} aria-label="Earlier month" className="w-40">
             <option value="" disabled>Earlier month…</option>
             {months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </AutoSubmitSelect>
@@ -88,7 +89,7 @@ function Controls({ tab, range, dept, hotelOnly, pick }: { tab: Tab; range: Repo
         <Form action="/app/reports">
           <input type="hidden" name="tab" value="money" />
           <input type="hidden" name="range" value={range} />
-          <AutoSubmitSelect name="dept" defaultValue={dept ?? ""} aria-label="Department" className="w-48">
+          <AutoSubmitSelect name="dept" defaultValue={dept ?? ""} aria-label="Department" className="w-40">
             {DEPARTMENTS.map(([d, label]) => <option key={label} value={d ?? ""}>{label}</option>)}
           </AutoSubmitSelect>
         </Form>
@@ -186,10 +187,10 @@ async function Money({ range, dept }: { range: ReportRange; dept: Department | n
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Panel title="Income by day" description={`Money received each day${dept ? "" : ", by department"}. Days with nothing received are left out.`}>
-          <div className="relative overflow-x-auto">
+          <div className="relative max-h-[27rem] overflow-auto">
             <table className={cn("w-full text-sm", dept ? "" : "min-w-[36rem]")}>
-              <thead>
-                <tr className="border-b border-hairline text-[13px] text-ink-500">
+              <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-hairline)]">
+                <tr className="text-[13px] text-ink-500">
                   <th scope="col" className="px-4 py-2.5 text-left font-medium">Day</th>
                   {dept ? null : (
                     <>
@@ -218,6 +219,15 @@ async function Money({ range, dept }: { range: ReportRange; dept: Department | n
                   </tr>
                 ))}
               </tbody>
+              <tfoot className="sticky bottom-0 bg-ivory-50 shadow-[inset_0_1px_0_var(--color-hairline)]">
+                <tr>
+                  <th scope="row" className="px-4 py-2.5 text-left font-bold text-ink-900">Total · {plural(days.filter((d) => d.total !== 0).length, "day")}</th>
+                  {dept ? null : (["rooms", "restaurant", "bar", "hall"] as const).map((k) => (
+                    <td key={k} className={cn(cell, "font-bold text-ink-900")}>{formatNaira(income.daily.reduce((sum, d) => sum + d[k], 0))}</td>
+                  ))}
+                  <td className={cn(cell, "font-bold text-ink-900")}>{formatNaira(income.total)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </Panel>
@@ -280,10 +290,10 @@ async function Money({ range, dept }: { range: ReportRange; dept: Department | n
         {income.byStaff.length === 0 ? (
           <p className="px-4 py-4 text-sm text-ink-500">No money taken in this period.</p>
         ) : (
-          <div className="relative overflow-x-auto">
+          <div className="relative max-h-[27rem] overflow-auto">
             <table className="w-full min-w-[40rem] text-sm">
-              <thead>
-                <tr className="border-b border-hairline text-[13px] text-ink-500">
+              <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-hairline)]">
+                <tr className="text-[13px] text-ink-500">
                   <th scope="col" className="px-4 py-2.5 text-left font-medium">Taken by</th>
                   {METHODS.map(([, label]) => <th key={label} scope="col" className={cn(cell, "font-medium")}>{label}</th>)}
                   <th scope="col" className={cn(cell, "font-medium")}>Total</th>

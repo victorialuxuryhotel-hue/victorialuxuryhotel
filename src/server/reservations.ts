@@ -12,7 +12,7 @@ import { getDb } from "./db";
 import * as changes from "./domain/changes";
 import * as engine from "./domain/reservations";
 import { checkInWithCard, checkOutGuest, last4 } from "./domain/front-desk";
-import { availabilityForStay, findGuestsByPhone, releaseUnpaidHold, type PhoneMatch, type TypeAvailability } from "./domain/staff-booking";
+import { availabilityForStay, findGuestsByName, findGuestsByPhone, lastRegistrationOf, releaseUnpaidHold, type PhoneMatch, type TypeAvailability } from "./domain/staff-booking";
 import { deliverEmails } from "./notifications";
 
 async function run<T>(name: string, body: () => Promise<T>): Promise<ActionResult<T>> {
@@ -212,7 +212,7 @@ export async function cancelPendingChange(_prev: ActionResult | null, formData: 
 /** General Manager or Owner: let a change take effect before it's paid. The guest pays before check-out. */
 export async function applyChangeUnpaid(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return run("reservation.change_apply_unpaid", async () => {
-    const staff = await authorize("payments.approve");
+    const staff = await authorize("reservations.manage");
     await changes.applyChangeWithoutPayment(await getDb(), actorOf(staff), id.parse(formData.get("changeId")), String(formData.get("reason") ?? ""));
     refresh();
   });
@@ -244,6 +244,28 @@ export async function lookupGuestsByPhone(phone: string): Promise<PhoneMatch[]> 
   } catch (err) {
     logger.warn("guest.phone_lookup_failed", { error: err instanceof Error ? err.message : "error" });
     return [];
+  }
+}
+
+/** Returning guests by name, for the walk-in and New booking forms. */
+export async function lookupGuestsByName(name: string): Promise<PhoneMatch[]> {
+  try {
+    const staff = await authorizeRead("reservations.manage");
+    return await findGuestsByName(await getDb(), actorOf(staff), String(name).slice(0, 60));
+  } catch (err) {
+    logger.warn("guest.name_lookup_failed", { error: err instanceof Error ? err.message : "error" });
+    return [];
+  }
+}
+
+/** A returning guest's last registration card (never the full ID number), to save typing it again. */
+export async function guestLastCard(guestId: string) {
+  try {
+    const staff = await authorizeRead("reservations.manage");
+    return await lastRegistrationOf(await getDb(), actorOf(staff), id.parse(guestId));
+  } catch (err) {
+    logger.warn("guest.last_card_failed", { error: err instanceof Error ? err.message : "error" });
+    return null;
   }
 }
 

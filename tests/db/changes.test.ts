@@ -60,12 +60,11 @@ describe("changes wait for payment", () => {
     await rejects(cancelChange(db, desk, first.pendingChangeId!), /already been paid for or cancelled/);
   });
 
-  it("only the General Manager or Owner can apply one before payment, with a reason; check-out then waits for the money", async () => {
+  it("front desk can apply one before payment, with a reason (owner's decision, 24 Dec); check-out then waits for the money", async () => {
     const { id } = await inHouse();
     const r = await changeReservationDates(db, desk, id, day(0), day(3));
-    await rejects(applyChangeWithoutPayment(db, desk, r.pendingChangeId!, "Regular guest"), /role can't do this/, "FORBIDDEN");
-    await rejects(applyChangeWithoutPayment(db, gm, r.pendingChangeId!, "ok"), /Give a reason/);
-    await applyChangeWithoutPayment(db, gm, r.pendingChangeId!, "Regular guest, pays at check-out");
+    await rejects(applyChangeWithoutPayment(db, desk, r.pendingChangeId!, "ok"), /Give a reason/);
+    await applyChangeWithoutPayment(db, desk, r.pendingChangeId!, "Guest already stayed, pays at check-out");
     expect((await row(id)).check_out).toBe(day(3));
     expect(await owed(id)).toBe(5_000_000);
     await rejects(checkOutReservation(db, desk, id), /owed\. Take the payment before check-out/);
@@ -103,10 +102,11 @@ describe("changes wait for payment", () => {
     expect((await row(id)).room_id).toBe(suite.roomIds[0]);
   });
 
-  it("the database keeps the record: never deleted, decided once, and only managers apply before payment", async () => {
+  it("the database keeps the record: never deleted, decided once, and nothing is applied before payment without a name and a reason", async () => {
     const { id } = await inHouse();
     const r = await changeReservationDates(db, desk, id, day(0), day(3));
-    await rejects(exec("UPDATE reservation_changes SET status = 'applied', decided_by = ?, decided_at = 'x', note = 'Because I can' WHERE id = ?", desk!.id, r.pendingChangeId), /change_needs_approval/);
+    await rejects(exec("UPDATE reservation_changes SET status = 'applied', decided_by = ?, decided_at = 'x', note = 'ok' WHERE id = ?", desk!.id, r.pendingChangeId), /change_needs_approval/);
+    await rejects(exec("UPDATE reservation_changes SET status = 'applied', decided_at = 'x', note = 'Nobody named here' WHERE id = ?", r.pendingChangeId), /change_needs_approval/);
     await rejects(exec("UPDATE reservation_changes SET amount_kobo = 1 WHERE id = ?", r.pendingChangeId), /change_immutable/);
     await rejects(exec("DELETE FROM reservation_changes WHERE id = ?", r.pendingChangeId), /change_immutable/);
     await cancelChange(db, desk, r.pendingChangeId!);

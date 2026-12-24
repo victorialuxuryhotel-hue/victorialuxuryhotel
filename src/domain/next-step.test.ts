@@ -16,7 +16,9 @@ describe("next step for a booking (matches what the server allows)", () => {
   it("a paid booking needs a room, then its arrival day, then check-in", () => {
     expect(nextStep(b({ roomNumber: null }), today)).toEqual({ kind: "assign_room" });
     expect(nextStep(b({ checkIn: "2026-12-01", checkOut: "2026-12-03" }), today)).toEqual({ kind: "wait_for_arrival", checkIn: "2026-12-01" });
-    expect(nextStep(b({ checkIn: "2026-11-20", checkOut: today }), today)).toEqual({ kind: "stay_ended" });
+    // Check-out day still offers check-in (a guest the desk forgot to check in); the day after, the stay has ended.
+    expect(nextStep(b({ checkIn: "2026-11-20", checkOut: today }), today)).toEqual({ kind: "check_in" });
+    expect(nextStep(b({ checkIn: "2026-11-19", checkOut: "2026-11-20" }), "2026-11-21")).toEqual({ kind: "stay_ended" });
     expect(nextStep(b({}), today)).toEqual({ kind: "check_in" });
   });
 
