@@ -43,27 +43,53 @@ const createSchema = z.object({
   next: z.enum(["payment", "reservation"]).optional(),
   requestId: z.uuid().optional(),
   promoCode: z.string().trim().max(20).optional(),
+  /** Several rooms for one guest: one booking each. moreRequestIds are the form's ids for rooms 2, 3… */
+  rooms: z.coerce.number().int().min(1).max(engine.MAX_ROOMS_PER_BOOKING).optional(),
+  moreRequestIds: z.string().max(400).optional(),
 });
 
-export async function createReservation(_prev: ActionResult<{ id: string; next: string }> | null, formData: FormData): Promise<ActionResult<{ id: string; next: string }>> {
+type Created = { id: string; next: string; group?: string; phone?: string; groupId?: string };
+export async function createReservation(_prev: ActionResult<Created> | null, formData: FormData): Promise<ActionResult<Created>> {
   const result = await run("reservation.create", async () => {
     const staff = await authorize("reservations.manage");
     const parsed = createSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) throw new AppError("VALIDATION", "Check the highlighted fields", { fieldErrors: z.flattenError(parsed.error).fieldErrors });
     const v = parsed.data;
-    const res = await engine.createStaffReservation(await getDb(), actorOf(staff), {
+    const rooms = v.rooms ?? 1;
+    const details = {
       categoryId: v.categoryId, checkIn: v.checkIn, checkOut: v.checkOut, guests: v.guests, source: v.source,
       fullName: v.fullName, phone: v.phone, email: v.email || null, specialRequests: v.specialRequests || null,
       guestId: v.guestId || null,
       preferredRoomId: v.preferredRoomId || null,
       promoCode: v.promoCode || null,
-      requestId: v.requestId,
-    });
+    };
+    if (rooms > 1) {
+      const more = (v.moreRequestIds ?? "").split(",").filter((x) => z.uuid().safeParse(x).success).slice(0, rooms - 1);
+      if (!v.requestId || more.length !== rooms - 1) throw new AppError("VALIDATION", "Reload the page and try again.");
+      const made = await engine.createStaffReservations(await getDb(), actorOf(staff), details, [v.requestId, ...more]);
+      refresh();
+      return { id: made[0]!.id, next: "group", group: made.map((m) => m.reference).join(","), phone: v.phone, groupId: v.requestId };
+    }
+    const res = await engine.createStaffReservation(await getDb(), actorOf(staff), { ...details, requestId: v.requestId });
     refresh();
     return { id: res.id, next: v.next ?? "reservation" };
   });
+  // Several rooms: the list of this guest's bookings, each to be paid and checked in.
+  if (result.ok && result.data.next === "group") redirect(`/app/reservations?tab=all&q=${encodeURIComponent(result.data.phone ?? "")}&together=${encodeURIComponent(result.data.group ?? "")}&group=${result.data.groupId ?? ""}`);
   if (result.ok) redirect(result.data.next === "payment" ? `/app/payments/record?reservation=${result.data.id}&created=1` : `/app/reservations/${result.data.id}?created=1`);
   return result;
+}
+
+/** Add, change or remove the promo code on a booking that hasn't ended. */
+export async function changePromo(_prev: ActionResult<{ discountKobo: number; balanceKobo: number; code: string | null }> | null, formData: FormData): Promise<ActionResult<{ discountKobo: number; balanceKobo: number; code: string | null }>> {
+  return run("reservation.promo_change", async () => {
+    const staff = await authorize("reservations.manage");
+    const reservationId = id.parse(formData.get("reservationId"));
+    const code = formData.get("remove") === "1" ? null : z.string().trim().min(1, "Enter the promo code").max(20).parse(formData.get("promoCode"));
+    const result = await engine.setReservationPromo(await getDb(), actorOf(staff), reservationId, code);
+    refresh();
+    return result;
+  });
 }
 
 /** The desk checks a promo code before taking payment, so the amount it shows is what the booking will owe. */

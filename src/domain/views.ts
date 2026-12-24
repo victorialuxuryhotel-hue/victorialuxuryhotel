@@ -61,6 +61,8 @@ export type ReservationDetail = ReservationRow & {
   roomChangeKobo: number;
   discountKobo: number;
   promoCode?: string;
+  /** Set when this room was booked together with others for the same guest. */
+  groupId?: string;
   specialRequests?: string;
   createdAt: string;
   createdBy?: string;
@@ -75,6 +77,8 @@ export type RoomTile = {
   category: string;
   floor?: string;
   state: RoomBoardState;
+  /** A booking holds this room for a stay already started, but the guest was never checked in. */
+  notCheckedIn?: boolean;
   readiness: RoomReadiness;
   guestName?: string;
   until?: string;

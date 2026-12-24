@@ -138,6 +138,20 @@ async function Content() {
               </Link>
             </li>
             <li className="px-4 py-2.5 lg:px-6">
+              <p className="font-semibold text-ink-900">Payments corrected <span className="font-normal text-ink-500">· {s.watch.corrections.length} · {formatNaira(s.watch.corrections.reduce((n, c) => n + c.kobo, 0))} taken off</span></p>
+              <p className={sub}>Staff can correct a desk payment recorded wrongly. The original is kept; check each reason.</p>
+              {s.watch.corrections.length ? (
+                <ul className="mt-1.5 max-h-48 space-y-1.5 overflow-auto">
+                  {s.watch.corrections.map((c) => (
+                    <li key={c.id} className="text-[13px]">
+                      <span className="flex justify-between gap-3"><Link href={`/app/reservations/${c.reservationId}`} className="text-navy-800 hover:underline">{c.reference} · {c.who}</Link><span className="shrink-0 font-semibold tabular-nums text-[#a61b1b]">−{formatNaira(c.kobo)}</span></span>
+                      <span className="block text-ink-600">{c.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+            <li className="px-4 py-2.5 lg:px-6">
               <p className="font-semibold text-ink-900">Stays longer than the booking <span className="font-normal text-ink-500">· {s.watch.unbilled.reduce((n, u) => n + u.nights, 0)} nights, about {formatNaira(s.watch.unbilled.reduce((n, u) => n + u.kobo, 0))} at the booked rate</span></p>
               <p className={sub}>Guests checked out after their booked date. Check each was paid for, by an extension or a new booking.</p>
               {s.watch.unbilled.length ? (

@@ -7,7 +7,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import { formatNaira } from "@/lib/format";
-import { applyChangeUnpaid, assignRoom, cancelPendingChange, cancelReservation, changeDates, markNoShow, overridePayment, resolveAttention, updateReservationDetails } from "@/server/reservations";
+import { applyChangeUnpaid, assignRoom, cancelPendingChange, cancelReservation, changeDates, markNoShow, overridePayment, resolveAttention, updateReservationDetails, changePromo } from "@/server/reservations";
 import { ActionButton } from "./action-form";
 import { useActionFeedback, withFeedback } from "./action-feedback";
 import { keepValues } from "@/lib/forms";
@@ -231,6 +231,34 @@ export function DetailsForm({ reservationId, guests, specialRequests, maxGuests 
       {state?.ok ? <FormMessage tone="success">Saved.</FormMessage> : null}
       <Button type="submit" size="sm" variant="secondary" pending={pending}>Save details</Button>
     </form>
+  );
+}
+
+/** Add, correct or remove the booking's promo code. The bill recalculates; money already paid is never rewritten. */
+export function PromoForm({ reservationId, current }: { reservationId: string; current?: string }) {
+  const [state, action, pending] = useActionState(changePromo, null);
+  const error = state && !state.ok ? (state.fieldErrors?.promoCode?.[0] ?? state.message) : undefined;
+  return (
+    <details className="border-t border-hairline px-5 py-4 text-sm">
+      <summary className="cursor-pointer font-medium text-navy-800">{current ? `Promo code: ${current} · change or remove` : "Add a promo code"}</summary>
+      <form action={action} onSubmit={keepValues(action)} className="mt-3 space-y-3">
+        <input type="hidden" name="reservationId" value={reservationId} />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Promo code" htmlFor="pc-code" error={error}>
+            <Input id="pc-code" name="promoCode" autoComplete="off" spellCheck={false} maxLength={20} defaultValue={current} className="w-44 uppercase" />
+          </Field>
+          <Button type="submit" variant="secondary" pending={pending}>{current ? "Change code" : "Apply code"}</Button>
+          {current ? <Button type="submit" name="remove" value="1" variant="ghost" pending={pending} formNoValidate>Remove code</Button> : null}
+        </div>
+        <p className="text-xs text-ink-500">A percentage off the room price. The bill updates at once and the change is saved in Activity with your name.</p>
+        {state?.ok ? (
+          <FormMessage tone="success">
+            {state.data?.code ? `${state.data.code} applied: ${formatNaira(state.data.discountKobo)} off.` : "Promo code removed."}{" "}
+            {(state.data?.balanceKobo ?? 0) > 0 ? `${formatNaira(state.data!.balanceKobo)} is now owed.` : (state.data?.balanceKobo ?? 0) < 0 ? `${formatNaira(-state.data!.balanceKobo)} is due back to the guest; the General Manager or Owner approves the refund.` : ""}
+          </FormMessage>
+        ) : null}
+      </form>
+    </details>
   );
 }
 

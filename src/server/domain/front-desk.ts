@@ -7,7 +7,7 @@ import { formatNaira } from "@/lib/format";
 import { addDays, hotelToday, hotelDateOf, nightsBetween, tonight } from "@/lib/hotel-date";
 import { localDigits } from "@/lib/phone";
 import { dbErrorToken } from "../db-errors";
-import { activity, assertVersion, first, retryOnStale, uuid, writeBatch, type Actor, type Db, type Stmt } from "../db";
+import { activity, assertVersion, first, MONEY_APPROVERS, retryOnStale, uuid, writeBatch, type Actor, type Db, type Stmt } from "../db";
 import { freeUnits } from "./inventory";
 import { checkDetails, duplicateError, duplicateWarning, type Method } from "./payment-details";
 import { checkInReservation, dueOf, generateReference, loadReservation, netPaid, validPromo, type ReservationRow } from "./reservations";
@@ -168,17 +168,29 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
 
   if (!v.payment) {
     const minutes = (await first<{ m: number }>(db, "SELECT walkin_hold_minutes AS m FROM hotel_settings WHERE id = 1"))?.m ?? 30;
+    // The room the desk picked is kept: when the payment is recorded the guest gets this room, not the first free
+    // one of the type (the desk then had to move them, and when they forgot, the board showed the wrong room free).
+    const wanted = v.roomId ? await first<{ id: string }>(db, "SELECT id FROM rooms WHERE id = ? AND category_id = ? AND is_active = 1 AND service_status = 'in_service'", v.roomId, cat.id) : null;
     stmts.push(
       db
         .prepare(
           `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
-             discount_pct, discount_kobo, promo_code)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?)`,
+             discount_pct, discount_kobo, promo_code, preferred_room_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?, ?)`,
         )
         .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id,
-          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null),
+          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null, wanted?.id ?? null),
       activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes${promoNote}`, { source: "walk_in", total_kobo: total, ...promoMeta }),
     );
+    // A registration card filled in before payment is kept with the booking, so check-in doesn't ask for it again.
+    // An unfinished card is simply not kept: it's asked for at check-in as before.
+    if (v.card) {
+      try {
+        stmts.push(registrationStmt(db, id, checkRegistration(v.card), actor.id));
+      } catch {
+        /* incomplete: nothing kept */
+      }
+    }
     await writeBatch(db, actor, stmts).catch((err: unknown) => rethrowWalkIn(err, cat.name));
     return { id, reference, receiptNumber: null, checkedIn: false };
   }
@@ -253,13 +265,24 @@ export async function checkOutGuest(
   db: Db,
   actor: Actor,
   reservationId: string,
-  v: { keyReturned: boolean; leaveOwingReason?: string | null },
+  v: { keyReturned: boolean; leaveOwingReason?: string | null; waiveExtraNightsReason?: string | null },
 ): Promise<{ balance: number; undoId: number | null }> {
   if (!actor || !can(actor.role, "reservations.manage")) throw new AppError("FORBIDDEN", "Your role can't do this. Ask the General Manager or the Owner.");
   if (v.keyReturned !== true) throw new AppError("VALIDATION", "Get the key back first, then tick Key returned.", { fieldErrors: { keyReturned: ["Tick once the key is back"] } });
   return retryOnStale(async () => {
     const res = await loadReservation(db, reservationId);
     if (res.status !== "checked_in") throw new AppError("INVALID_TRANSITION", "Only checked-in guests can be checked out.");
+    // A guest who stayed past the booked date: those nights go on the booking (and are paid) before check-out.
+    // Only the General Manager or Owner can let them go without, with a reason. (Owner's decision, 24 Dec: guests
+    // were being checked out after extra nights nobody had charged.)
+    const extraNights = extraNightsOf(res.check_out);
+    const waived = v.waiveExtraNightsReason?.trim() || null;
+    if (extraNights > 0) {
+      const n = `${extraNights} more night${extraNights === 1 ? "" : "s"}`;
+      if (!waived) throw new AppError("VALIDATION", `This guest stayed ${n} than booked. Add ${extraNights === 1 ? "it" : "them"} to the booking and take the payment before check-out.`, { fieldErrors: { extraNights: [`${n} to add`] } });
+      if (!MONEY_APPROVERS.includes(actor!.role as (typeof MONEY_APPROVERS)[number])) throw new AppError("FORBIDDEN", "Only the General Manager or the Owner can check a guest out without charging the extra nights.");
+      if (waived.length < 5) throw new AppError("VALIDATION", "Say why the extra nights aren't charged.", { fieldErrors: { waiveExtraNightsReason: ["Say why"] } });
+    }
     const balance = dueOf(res) - (await netPaid(db, res.id));
     const why = v.leaveOwingReason?.trim() || null;
     if (balance > 0) {
@@ -275,8 +298,9 @@ export async function checkOutGuest(
             .bind(actor.id, why!.slice(0, 300), res.id)
         : db.prepare("UPDATE reservations SET status = 'checked_out' WHERE id = ?").bind(res.id),
       db.prepare("UPDATE rooms SET readiness = 'needs_cleaning' WHERE id = ?").bind(res.room_id),
-      activity(db, "reservation.checked_out", "reservation", res.id, `${res.reference} checked out, key returned${balance > 0 ? `, left owing ${naira(balance)}: ${why}` : ""}`, {
+      activity(db, "reservation.checked_out", "reservation", res.id, `${res.reference} checked out, key returned${balance > 0 ? `, left owing ${naira(balance)}: ${why}` : ""}${extraNights > 0 ? `. ${extraNights} extra night${extraNights === 1 ? "" : "s"} not charged: ${waived}` : ""}`, {
         balance_kobo: balance,
+        ...(extraNights > 0 ? { extra_nights_waived: extraNights } : {}),
         room_id: res.room_id,
         previous_room_readiness: "ready",
       }),
@@ -340,7 +364,12 @@ export async function requestRefund(
   return id;
 }
 
+/** Nights stayed past the booked check-out date (leaving on the check-out date itself is on time). */
+export const extraNightsOf = (checkOut: string, today = hotelToday()) => (checkOut < today ? nightsBetween(checkOut, today) : 0);
+
 export type CheckOutSummary = {
+  /** Nights stayed past the booked date, about what they cost at this booking's rate, and whether this person may waive them. */
+  extraNights: number; extraNightsKobo: number; canWaiveExtraNights: boolean; today: string;
   reference: string; guestName: string; roomNumber: string | null; category: string; checkIn: string; checkOut: string; nights: number;
   chargesKobo: number; paidKobo: number; balanceKobo: number; refundLimitKobo: number; publicToken: string; phone: string | null; email: string | null;
   lastReceipt: string | null;
@@ -348,9 +377,9 @@ export type CheckOutSummary = {
 
 export async function checkOutSummary(db: Db, actor: Actor, reservationId: string): Promise<CheckOutSummary> {
   if (!actor || !can(actor.role, "reservations.manage")) throw new AppError("FORBIDDEN", "Your role can't do this.");
-  const r = await first<{ reference: string; guest_name: string; room_number: string | null; category: string; check_in: string; check_out: string; due: number; public_token: string; phone: string | null; email: string | null }>(
+  const r = await first<{ reference: string; guest_name: string; room_number: string | null; category: string; check_in: string; check_out: string; due: number; status: string; nightly_rate_kobo: number; discount_pct: number; public_token: string; phone: string | null; email: string | null }>(
     db,
-    `SELECT r.reference, g.full_name AS guest_name, rm.room_number, c.name AS category, r.check_in, r.check_out,
+    `SELECT r.reference, g.full_name AS guest_name, rm.room_number, c.name AS category, r.check_in, r.check_out, r.status, r.nightly_rate_kobo, r.discount_pct,
             r.total_amount_kobo + r.extras_kobo + r.room_change_kobo - r.discount_kobo AS due, r.public_token, g.phone, g.email
      FROM reservations r JOIN guests g ON g.id = r.guest_id JOIN room_categories c ON c.id = r.category_id LEFT JOIN rooms rm ON rm.id = r.room_id WHERE r.id = ?`,
     reservationId,
@@ -358,7 +387,12 @@ export async function checkOutSummary(db: Db, actor: Actor, reservationId: strin
   if (!r) throw new AppError("NOT_FOUND", "Booking not found.");
   const paid = await netPaid(db, reservationId);
   const receipt = await first<{ receipt_number: string }>(db, "SELECT receipt_number FROM payments WHERE reservation_id = ? AND receipt_number IS NOT NULL AND kind = 'payment' ORDER BY paid_at DESC LIMIT 1", reservationId);
+  const extraNights = r.status === "checked_in" ? extraNightsOf(r.check_out) : 0;
   return {
+    extraNights,
+    extraNightsKobo: Math.round((r.nightly_rate_kobo * extraNights * (100 - r.discount_pct)) / 100),
+    canWaiveExtraNights: MONEY_APPROVERS.includes(actor.role as (typeof MONEY_APPROVERS)[number]),
+    today: hotelToday(),
     reference: r.reference, guestName: r.guest_name, roomNumber: r.room_number, category: r.category, checkIn: r.check_in, checkOut: r.check_out,
     nights: nightsBetween(r.check_in, r.check_out), chargesKobo: r.due, paidKobo: paid, balanceKobo: r.due - paid,
     refundLimitKobo: (await refundLimit(db, reservationId)).limit, publicToken: r.public_token, phone: r.phone, email: r.email, lastReceipt: receipt?.receipt_number ?? null,

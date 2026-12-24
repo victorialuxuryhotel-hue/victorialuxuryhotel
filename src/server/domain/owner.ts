@@ -36,6 +36,8 @@ export type OwnerSnapshot = {
     tillCancelled: { who: string; orders: number; kobo: number }[];
     tillPaidOrders: number;
     discounts: { code: string; bookings: number; kobo: number }[];
+    /** Payments corrected this month (the original is kept): who took money off, how much, and why. */
+    corrections: { id: string; reservationId: string; reference: string; who: string; kobo: number; reason: string; at: string }[];
     /** Guests who left after their booked check-out date: nights stayed that no booking covers. */
     unbilled: { id: string; reference: string; guest: string; nights: number; kobo: number }[];
   };
@@ -48,7 +50,7 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
   const today = hotelToday();
   const night = tonight();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const [monthMoney, monthIncome, inHouse, arrivals, toCheck, refundsWaiting, tillCancelled, tillPaid, discounts, unbilled] = await Promise.all([
+  const [monthMoney, monthIncome, inHouse, arrivals, toCheck, refundsWaiting, tillCancelled, tillPaid, discounts, unbilled, corrections] = await Promise.all([
     financeSummary(db, actor, "month", today),
     incomeReport(db, actor, "month", today),
     all<{ id: string; guest: string; room: string | null; type: string; checkOut: string }>(
@@ -82,6 +84,14 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
        FROM reservations r JOIN guests g ON g.id = r.guest_id
        WHERE r.status = 'checked_out' AND r.checked_out_at IS NOT NULL AND date(r.checked_out_at, '+1 hour') > r.check_out AND r.check_out >= ?
        ORDER BY r.check_out DESC LIMIT 20`,
+      monthStart,
+    ),
+    all<{ id: string; reservationId: string; reference: string; who: string; kobo: number; reason: string; at: string }>(
+      db,
+      `SELECT p.id, r.id AS reservationId, r.reference, coalesce(s.full_name, 'Staff') AS who, p.amount_kobo AS kobo, coalesce(p.notes, '') AS reason, p.paid_at AS at
+       FROM payments p JOIN reservations r ON r.id = p.reservation_id LEFT JOIN staff_profiles s ON s.id = p.recorded_by
+       WHERE p.kind = 'refund' AND p.status = 'successful' AND p.corrects_payment_id IS NOT NULL AND date(p.paid_at, '+1 hour') >= ?
+       ORDER BY p.paid_at DESC LIMIT 30`,
       monthStart,
     ),
   ]);
@@ -143,6 +153,7 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
       tillPaidOrders: tillPaid?.n ?? 0,
       discounts,
       unbilled,
+      corrections,
     },
   };
 }

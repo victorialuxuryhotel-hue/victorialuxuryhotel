@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { addPromo, createStaffProfile } from "@/server/domain/admin";
 import { checkInWithCard, checkOutGuest, last4, normalisePhone, refundLimit, registrationFor, requestRefund, walkIn } from "@/server/domain/front-desk";
 import { recordOfflinePayment } from "@/server/domain/payments";
+import { changeReservationDates, createStaffReservations } from "@/server/domain/reservations";
 import { availabilityForStay, findGuestsByName, lastRegistrationOf, releaseUnpaidHold } from "@/server/domain/staff-booking";
 import { listPaymentsFor } from "@/server/domain/payment-list";
+import { bookingGroup, recordGroupPayment } from "@/server/domain/groups";
 import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, owner, q, q1, rejects, status } from "./helpers";
 
@@ -254,5 +256,89 @@ describe("returning guests and finding payments", () => {
       expect(a.holds.find((h) => h.id === held.id)?.releasable).toBe(false);
       await rejects(releaseUnpaidHold(db, desk, held.id), /./);
     }
+  });
+
+  it("save without paying keeps the room the desk chose: the payment puts the guest in it, not the first free room", async () => {
+    const c = await makeCategory(3);
+    const chosen = c.roomIds[2]!;
+    const w = await walkInFor(c.id, chosen, { payment: null, card: null, roomId: chosen });
+    expect(await q1("SELECT room_id, preferred_room_id FROM reservations WHERE id = ?", w.id)).toEqual({ room_id: null, preferred_room_id: chosen });
+    await recordOfflinePayment(db, desk, { reservationId: w.id, amountKobo: 5_000_000, method: "cash", paidOn: tonight(), confirmReceived: true });
+    expect((await q1<{ room_id: string }>("SELECT room_id FROM reservations WHERE id = ?", w.id)).room_id).toBe(chosen);
+  });
+
+  it("a registration card filled in before payment is kept; an unfinished one isn't", async () => {
+    const c = await makeCategory(2);
+    const full = await walkInFor(c.id, c.roomIds[0]!, { payment: null });
+    expect(await q1("SELECT id_last4, address FROM guest_registrations WHERE reservation_id = ?", full.id)).toEqual({ id_last4: "4821", address: "12 Adeyemi St, Ibadan" });
+    expect((await registrationFor(db, desk, full.id)).fromEarlierStay).toBe(false);
+    const part = await walkInFor(c.id, c.roomIds[1]!, { payment: null, card: { ...card, address: "" } });
+    expect(await q("SELECT 1 FROM guest_registrations WHERE reservation_id = ?", part.id)).toEqual([]);
+  });
+
+  it("a guest who stayed past the booked date can't be checked out until the nights are added and paid, or a manager waives them", async () => {
+    const c = await makeCategory(1, { rateKobo: 5_000_000 });
+    // Booked and paid for one night three days ago, checked in, and still in the room today.
+    const id = await insertReservation({ categoryId: c.id, checkIn: day(-3), checkOut: day(-2), roomId: c.roomIds[0], status: "confirmed", rateKobo: 5_000_000 });
+    await exec("UPDATE reservations SET status = 'checked_in' WHERE id = ?", id);
+    const w = { id };
+    const booked = { check_out: day(-2) };
+    await rejects(checkOutGuest(db, desk, w.id, { keyReturned: true }), /stayed \d+ more nights? than booked/);
+    await rejects(checkOutGuest(db, desk, w.id, { keyReturned: true, waiveExtraNightsReason: "Guest is a regular" }), /Only the General Manager or the Owner/, "FORBIDDEN");
+    await rejects(checkOutGuest(db, gm, w.id, { keyReturned: true, waiveExtraNightsReason: "ok" }), /Say why/);
+    // The desk adds the nights: they wait for payment, and paying them lets the guest go.
+    expect(booked.check_out < day(0)).toBe(true);
+    const ext = await changeReservationDates(db, desk, w.id, day(-3), day(0));
+    expect(ext.chargeKobo).toBe(10_000_000); // two more nights at 50,000
+    expect(ext.pendingChangeId).toBeTruthy();
+    await recordOfflinePayment(db, desk, { reservationId: w.id, amountKobo: ext.chargeKobo, method: "cash", paidOn: day(0), confirmReceived: true });
+    await checkOutGuest(db, desk, w.id, { keyReturned: true });
+    expect(await status(w.id)).toBe("checked_out");
+  });
+
+  it("several rooms for one guest: one booking each, one guest record, all or nothing, and a retry makes no more", async () => {
+    const c = await makeCategory(3, { rateKobo: 5_000_000 });
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const stay = { categoryId: c.id, checkIn: day(20), checkOut: day(22), guests: 1, source: "phone" as const, fullName: "Group Leader", phone: `0809 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`, email: null };
+    // Four rooms asked for, three free: nothing is booked.
+    await rejects(createStaffReservations(db, desk, stay, [...ids, crypto.randomUUID()]), /Only 3 of that room type are free/, "UNAVAILABLE");
+    expect(await q("SELECT 1 FROM reservations WHERE category_id = ?", c.id)).toEqual([]);
+    const made = await createStaffReservations(db, desk, stay, ids);
+    expect(made).toHaveLength(3);
+    const rows = await q<{ guest_id: string; total_amount_kobo: number; special_requests: string }>("SELECT guest_id, total_amount_kobo, special_requests FROM reservations WHERE category_id = ? ORDER BY special_requests", c.id);
+    expect(new Set(rows.map((r) => r.guest_id)).size).toBe(1);
+    expect(rows.map((r) => r.total_amount_kobo)).toEqual([10_000_000, 10_000_000, 10_000_000]);
+    expect(rows.map((r) => r.special_requests)).toEqual(["Room 1 of 3 booked together", "Room 2 of 3 booked together", "Room 3 of 3 booked together"]);
+    // The form sent again (a double tap, slow Wi-Fi): the same three bookings, no more.
+    expect((await createStaffReservations(db, desk, stay, ids)).map((m) => m.id)).toEqual(made.map((m) => m.id));
+    expect((await q("SELECT 1 FROM reservations WHERE category_id = ?", c.id)).length).toBe(3);
+  });
+
+  it("one payment for rooms booked together: a payment and receipt per room, the right amounts, and a retry pays nothing twice", async () => {
+    const c = await makeCategory(3, { rateKobo: 5_000_000 });
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const made = await createStaffReservations(db, desk, { categoryId: c.id, checkIn: day(0), checkOut: day(2), guests: 1, source: "walk_in", fullName: "Family Head", phone: `0810 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`, email: null }, ids);
+    const groupId = ids[0]!;
+    // One room is paid alone first: the group payment covers only the other two.
+    await recordOfflinePayment(db, desk, { reservationId: made[0]!.id, amountKobo: 10_000_000, method: "cash", paidOn: day(0), confirmReceived: true });
+    const group = (await bookingGroup(db, desk, groupId))!;
+    expect(group.rooms).toHaveLength(3);
+    expect(group.payable.map((r) => r.id)).toEqual([made[1]!.id, made[2]!.id]);
+    expect(group.owedKobo).toBe(20_000_000);
+
+    const pay = { groupId, method: "bank_transfer" as const, reference: `GRP-${rand()}`, paidOn: day(0), confirmReceived: true, paymentIds: [crypto.randomUUID(), crypto.randomUUID()] };
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 19_000_000 }), /amount owed changed/, "CONFLICT");
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000, confirmReceived: false }), /Confirm that the hotel has received/);
+    const done = await recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000 });
+    expect(done.totalKobo).toBe(20_000_000);
+    expect(done.receipts.map((r) => [r.reference, r.amountKobo])).toEqual([[made[1]!.reference, 10_000_000], [made[2]!.reference, 10_000_000]]);
+    for (const m of made) expect(await status(m.id)).toBe("confirmed");
+    expect((await bookingGroup(db, desk, groupId))!.owedKobo).toBe(0);
+    // Sent again (double tap): the same two receipts, and still exactly one payment per room.
+    const again = await recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000 });
+    expect(again.receipts.map((r) => r.receiptNumber)).toEqual(done.receipts.map((r) => r.receiptNumber));
+    expect((await q1<{ n: number }>("SELECT count(*) AS n FROM payments p JOIN reservations r ON r.id = p.reservation_id WHERE r.group_id = ? AND p.status = 'successful'", groupId)).n).toBe(3);
+    // A fresh form once everything is paid is refused.
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000, paymentIds: [crypto.randomUUID(), crypto.randomUUID()] }), /already paid/);
   });
 });

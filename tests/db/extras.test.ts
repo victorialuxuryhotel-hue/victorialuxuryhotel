@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addExtra, addPromo } from "@/server/domain/admin";
 import { applyPaystackResult, beginPaystackPayment, recordOfflinePayment } from "@/server/domain/payments";
-import { changeReservationDates, createWebsiteReservation } from "@/server/domain/reservations";
+import { changeReservationDates, createWebsiteReservation, setReservationPromo } from "@/server/domain/reservations";
 import { day, db, desk, gm, iso, makeCategory, q1, rejects, status } from "./helpers";
 
 const rand = () => crypto.randomUUID().slice(0, 6).toUpperCase();
@@ -56,5 +56,33 @@ describe("extras and promo codes", () => {
   it("only managers create extras and codes", async () => {
     await rejects(addExtra(db, desk, { name: "Nope", priceKobo: 100, perNight: false }), /role can't do this/);
     await rejects(addPromo(db, desk, { code: "DESKCODE", percentOff: 50, validUntil: null, maxUses: null }), /role can't do this/);
+  });
+
+  it("the desk adds, changes and removes a promo code on a booking; money already paid is never rewritten", async () => {
+    const ten = `TEN${rand()}`, twenty = `TWENTY${rand()}`;
+    await addPromo(db, gm, { code: ten, percentOff: 10, validUntil: null, maxUses: null });
+    await addPromo(db, gm, { code: twenty, percentOff: 20, validUntil: null, maxUses: null });
+    const used = async (code: string) => (await q1<{ used_count: number }>("SELECT used_count FROM promo_codes WHERE code = ?", code)).used_count;
+    const b = await book([], null, 2); // 2 nights at 55,000 = 110,000
+    const row = () => q1("SELECT promo_code, discount_pct, discount_kobo, attention_reason FROM reservations WHERE id = ?", b.id);
+
+    // Unpaid: the code goes on and the amount owed drops.
+    expect(await setReservationPromo(db, desk, b.id, ten.toLowerCase())).toEqual({ code: ten, discountKobo: 1_100_000, balanceKobo: 9_900_000 });
+    expect(await row()).toMatchObject({ promo_code: ten, discount_pct: 10, discount_kobo: 1_100_000 });
+    expect(await used(ten)).toBe(1);
+    await rejects(setReservationPromo(db, desk, b.id, ten), /already on this booking/);
+    await rejects(setReservationPromo(db, desk, b.id, "NOSUCHCODE"), /isn't valid/);
+
+    // Paid in full at 10% off, then corrected to 20%: the extra is due back and flagged, not paid out.
+    await recordOfflinePayment(db, desk, { reservationId: b.id, amountKobo: 9_900_000, method: "cash", paidOn: day(0), confirmReceived: true });
+    const more = await setReservationPromo(db, desk, b.id, twenty);
+    expect(more).toEqual({ code: twenty, discountKobo: 2_200_000, balanceKobo: -1_100_000 });
+    expect((await row() as { attention_reason: string }).attention_reason).toMatch(/₦11,000 is due back/);
+    expect([await used(ten), await used(twenty)]).toEqual([0, 1]);
+    expect((await q1<{ n: number }>("SELECT count(*) AS n FROM payments WHERE reservation_id = ?", b.id)).n).toBe(1);
+
+    // Removed: the full price is back and the difference is owed.
+    expect(await setReservationPromo(db, desk, b.id, null)).toEqual({ code: null, discountKobo: 0, balanceKobo: 1_100_000 });
+    expect(await used(twenty)).toBe(0);
   });
 });

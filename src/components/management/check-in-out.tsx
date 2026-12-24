@@ -11,6 +11,7 @@ import { Segmented } from "@/components/ui/choice";
 import { hotel } from "@/config/hotel";
 import { formatDate, formatNaira } from "@/lib/format";
 import { askForRefund, checkInGuest, checkOutGuest, checkOutInfo, loadRegistration } from "@/server/front-desk";
+import { changeDates } from "@/server/reservations";
 import type { CheckOutSummary } from "@/server/domain/front-desk";
 
 export const ID_TYPES = { nin: "National ID (NIN)", passport: "Passport", drivers_licence: "Driver's licence", voters_card: "Voter's card", other: "Other ID" } as const;
@@ -186,6 +187,8 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
   const [s, setS] = useState<CheckOutSummary | null>(null);
   const [key, setKey] = useState(false);
   const [owingReason, setOwingReason] = useState("");
+  const [waiveReason, setWaiveReason] = useState("");
+  const [added, setAdded] = useState<{ chargeKobo: number } | null>(null);
   const [refund, setRefund] = useState<{ amount: string; method: "bank_transfer" | "cash"; reason: string; sent: boolean } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -200,6 +203,21 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
   }, [open, reservationId]);
 
   const owes = (s?.balanceKobo ?? 0) > 0;
+  const extra = s?.extraNights ?? 0;
+  const nightsWord = `${extra} more night${extra === 1 ? "" : "s"}`;
+  // One tap puts the extra nights on the booking; they then wait for their payment like any extension.
+  const addNights = () =>
+    start(async () => {
+      if (!s) return;
+      setMessage(null);
+      const fd = new FormData();
+      fd.set("reservationId", reservationId);
+      fd.set("checkIn", s.checkIn);
+      fd.set("checkOut", s.today);
+      const r = await changeDates(null, fd);
+      if (r.ok) setAdded({ chargeKobo: r.data?.chargeKobo ?? s.extraNightsKobo });
+      else setMessage(r.message);
+    });
   const credit = s ? Math.max(0, -s.balanceKobo) : 0;
   const receiptText = s
     ? `${hotel.name}: receipt for ${s.reference}. Stayed ${formatDate(s.checkIn)} – ${formatDate(s.checkOut)} (${s.nights} night${s.nights === 1 ? "" : "s"}). Charges ${formatNaira(s.chargesKobo)}, paid ${formatNaira(s.paidKobo)}. Thank you for staying with us.`
@@ -209,7 +227,7 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
   const submit = () =>
     start(async () => {
       setMessage(null);
-      const r = await checkOutGuest({ reservationId, keyReturned: key, leaveOwingReason: owes ? owingReason : undefined });
+      const r = await checkOutGuest({ reservationId, keyReturned: key, leaveOwingReason: owes ? owingReason : undefined, waiveExtraNightsReason: extra > 0 && waiveReason.trim() ? waiveReason : undefined });
       if (r.ok) {
         onDone(r.data.undoId);
         onClose();
@@ -233,7 +251,7 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
       subtitle={s?.reference}
       footer={
         <>
-          <Button size="lg" className="w-full" pending={pending} disabled={!s || !key || (owes && (!canLeaveOwing || owingReason.trim().length < 5))} onClick={submit}>
+          <Button size="lg" className="w-full" pending={pending} disabled={!s || !key || (owes && (!canLeaveOwing || owingReason.trim().length < 5)) || (extra > 0 && waiveReason.trim().length < 5)} onClick={submit}>
             {owes ? `Check out, leave ${formatNaira(s!.balanceKobo)} owing` : "Check out"}
           </Button>
           {owes && !canLeaveOwing ? <p className="text-center text-xs text-ink-500">Take the payment first. Only a manager can let a guest leave owing.</p> : null}
@@ -250,6 +268,26 @@ export function CheckOutDrawer({ reservationId, open, onClose, onDone, canLeaveO
             <dt className="border-t border-hairline pt-2 font-semibold text-ink-900">{owes ? "Owed" : credit ? "In credit" : "Nothing owed"}</dt>
             <dd className={`border-t border-hairline pt-2 text-right text-lg font-bold tabular-nums ${owes ? "text-[#8a4b06]" : "text-[#166534]"}`}>{formatNaira(Math.abs(s.balanceKobo))}</dd>
           </dl>
+          {extra > 0 ? (
+            <div role="alert" className="space-y-3 rounded-lg border border-[#f1b8b8] bg-[#fdecec] p-4 text-sm text-ink-900">
+              <p><span className="font-semibold">This guest stayed {nightsWord} than booked.</span> The booking ended {formatDate(s.checkOut, { weekday: true })}. Add {extra === 1 ? "the night" : "the nights"} and take the payment before check-out.</p>
+              {added ? (
+                <>
+                  <p className="font-medium">Added: {formatNaira(added.chargeKobo)} to pay. Once it&apos;s paid, come back to check out.</p>
+                  <Link href={`/app/payments/record?reservation=${reservationId}`} className={buttonStyles({ variant: "secondary" })}>Take payment · {formatNaira(added.chargeKobo)}</Link>
+                </>
+              ) : (
+                <Button variant="secondary" pending={pending} onClick={addNights}>Add {extra} night{extra === 1 ? "" : "s"} · about {formatNaira(s.extraNightsKobo)}</Button>
+              )}
+              {s.canWaiveExtraNights ? (
+                <Field label="Or don't charge them: why?" htmlFor="waive" hint="General Manager or Owner only. Saved in Activity.">
+                  <Input id="waive" value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} maxLength={300} className="w-full" placeholder="e.g. Room wasn't ready on arrival, agreed with the guest" />
+                </Field>
+              ) : (
+                <p className="text-xs text-ink-600">Only the General Manager or the Owner can check a guest out without charging them.</p>
+              )}
+            </div>
+          ) : null}
           {owes ? (
             <div className="space-y-3 rounded-lg border border-[#f3d28a] bg-[#fff4dc] p-4">
               <Link href={`/app/payments/record?reservation=${reservationId}`} className={buttonStyles({ variant: "secondary" })}>Take payment · {formatNaira(s.balanceKobo)}</Link>

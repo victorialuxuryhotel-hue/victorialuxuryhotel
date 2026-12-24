@@ -7,7 +7,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Section } from "@/components/ui/card";
 import { Collapsible } from "@/components/ui/collapsible";
 import { FormMessage } from "@/components/ui/form";
-import { bookingSource, paymentMethod, staffRole } from "@/domain/status";
+import { bookingSource, paymentMethod, reservationStatus, staffRole } from "@/domain/status";
 import type { ReservationDetail as Detail } from "@/domain/views";
 import { hotel } from "@/config/hotel";
 import { publicEnv } from "@/lib/env";
@@ -26,6 +26,7 @@ import {
   NoShowButton,
   OverrideForm,
   PendingChangeCard,
+  PromoForm,
   ResolveAttentionForm,
   type RoomOption,
 } from "./reservation-actions";
@@ -61,6 +62,8 @@ export function ReservationDetailView({
   rooms,
   canOverride = false,
   canApprove = false,
+  canCorrect = false,
+  group,
   canManage = true,
   maxGuests,
   justCreated,
@@ -78,6 +81,10 @@ export function ReservationDetailView({
   rooms: RoomOption[];
   canOverride?: boolean;
   canApprove?: boolean;
+  /** May correct a desk payment recorded wrongly (any desk staff); online payments need canApprove. */
+  canCorrect?: boolean;
+  /** The other rooms booked together with this one, and what they owe in all. */
+  group?: { id: string; owedKobo: number; canPay: boolean; rooms: { id: string; reference: string; status: string; category: string; roomNumber: string | null; owedKobo: number }[] };
   canManage?: boolean;
   maxGuests: number;
   justCreated?: boolean;
@@ -187,6 +194,30 @@ export function ReservationDetailView({
         </div>
       ) : null}
 
+      {group ? (
+        <section aria-labelledby="together" className="rounded-xl border border-hairline bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <h2 id="together" className="text-base font-bold text-ink-900">{group.rooms.length} rooms booked together</h2>
+            {group.canPay && group.owedKobo > 0 && group.rooms.filter((g) => g.owedKobo > 0).length > 1 ? (
+              <Link href={`/app/payments/group/${group.id}`} className={buttonStyles({ size: "sm" })}>Take one payment for all · {formatNaira(group.owedKobo)}</Link>
+            ) : null}
+          </div>
+          <ul className="divide-y divide-hairline border-t border-hairline text-sm">
+            {group.rooms.map((g) => (
+              <li key={g.id}>
+                <Link href={`/app/reservations/${g.id}`} aria-current={g.id === r.id ? "page" : undefined} className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-ivory-50", g.id === r.id && "bg-ivory-50")}>
+                  <span><span className="font-semibold text-ink-900">{g.reference}</span> <span className="text-ink-600">· {g.category}{g.roomNumber ? ` · Room ${g.roomNumber}` : ""}{g.id === r.id ? " · this one" : ""}</span></span>
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-[13px] text-ink-600">{reservationStatus[g.status as keyof typeof reservationStatus]?.label ?? g.status}</span>
+                    <span className={cn("font-semibold tabular-nums", g.owedKobo > 0 ? "text-[#8a4b06]" : "text-[#166534]")}>{g.owedKobo > 0 ? `owes ${formatNaira(g.owedKobo)}` : "paid"}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {canManage && r.pendingChange ? <PendingChangeCard reservationId={r.id} change={r.pendingChange} owedKobo={balance} /> : null}
 
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:gap-[18px]">
@@ -221,6 +252,7 @@ export function ReservationDetailView({
                 <Collapsible id="change-stay" collapseWide title={r.status === "pending_payment" ? "Change dates" : "Change dates or room"}>
                   <DetailsForm reservationId={r.id} guests={r.guests} specialRequests={r.specialRequests} maxGuests={maxGuests} />
                   <ChangeDatesForm reservationId={r.id} checkIn={r.checkIn} checkOut={r.checkOut} inHouse={r.status === "checked_in"} />
+                  <PromoForm reservationId={r.id} current={r.promoCode} />
                   {r.status === "pending_payment" ? (
                     <p className="border-t border-hairline bg-ivory-50 px-5 py-4 text-sm text-ink-600">A room is given automatically once the booking is paid.</p>
                   ) : (
@@ -281,7 +313,7 @@ export function ReservationDetailView({
                               {p.paidAt ? formatDateTime(p.paidAt) : null}
                               {p.correctedKobo ? ` · ${formatNaira(p.correctedKobo)} corrected` : ""}
                             </span>
-                            {canApprove && p.amountKobo - (p.correctedKobo ?? 0) > 0 ? (
+                            {(canApprove || (canCorrect && p.provider !== "paystack")) && p.amountKobo - (p.correctedKobo ?? 0) > 0 ? (
                               <CorrectPaymentForm
                                 paymentId={p.id}
                                 reservationId={r.id}

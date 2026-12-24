@@ -44,6 +44,9 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const tab = (tabs.find((t) => t.key === one(sp.tab))?.key ?? "upcoming") as ReservationTab;
   const q = one(sp.q);
+  // Just made from New booking with several rooms: their references, to say so above the list.
+  const groupId = /^[0-9a-f-]{36}$/i.test(one(sp.group) ?? "") ? one(sp.group) : undefined;
+  const together = (one(sp.together) ?? "").split(",").filter((r) => /^VL-[A-Z0-9]{4,12}$/.test(r)).slice(0, 8);
   const page = pageFrom(sp.page);
   // Several statuses at once ("status=confirmed,checked_in"); anything that isn't a status is dropped.
   const statuses = bookingStatuses(sp.status);
@@ -58,6 +61,13 @@ async function Content({ searchParams }: { searchParams: SP }) {
   return (
     <>
     {one(sp.booking) ? <BookingPanel reference={one(sp.booking)!} closeHref={withoutBooking("/app/reservations", sp)} /> : null}
+    {together.length > 1 ? (
+      <div role="status" className="mb-3 rounded-xl border border-[#b7dfc3] bg-[#eaf6ee] px-4 py-3 text-sm text-[#14532d]">
+        <span className="font-semibold">{together.length} rooms booked together:</span> {together.join(", ")}. Each room has its own booking below.{" "}
+        {groupId ? <Link href={`/app/payments/group/${groupId}`} className="font-semibold underline">Take one payment for all {together.length} rooms</Link> : null}
+        {groupId ? ", or open a room to pay for it alone. " : " "}Then check each room in.
+      </div>
+    ) : null}
     <TabNav label="Bookings" items={tabItems(counts)} current={tab} className="gap-[22px]" />
     <ListToolbar
       action="/app/reservations"

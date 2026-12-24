@@ -357,18 +357,24 @@ export async function recordPaymentCorrection(
   actor: Actor,
   input: { paymentId: string; amountKobo: number; reason: string },
 ): Promise<{ receiptNumber: string; balanceKobo: number }> {
-  requireRole(actor, MONEY_APPROVERS);
+  // Owner's decision, 24 Dec: the desk corrects its own mistakes (a wrong amount typed) without waiting for a
+  // manager. The original payment is never changed: the correction is its own record, with who and why, and the
+  // owner sees every one on the owner view. Online (Paystack) payments stay with the General Manager or Owner.
+  requireRole(actor, ALL_STAFF);
   const why = (input.reason ?? "").trim();
   if (why.length < 5) throw new AppError("VALIDATION", "Say what was wrong (it is kept with the payment).");
   if (!Number.isInteger(input.amountKobo) || input.amountKobo <= 0) throw new AppError("VALIDATION", "Enter the amount to correct.");
 
   return retryOnStale(async () => {
-    const original = await first<{ id: string; reservation_id: string; amount_kobo: number; kind: string; status: string; method: string | null; receipt_number: string | null }>(
+    const original = await first<{ id: string; reservation_id: string; amount_kobo: number; kind: string; status: string; method: string | null; receipt_number: string | null; provider: string }>(
       db,
-      "SELECT id, reservation_id, amount_kobo, kind, status, method, receipt_number FROM payments WHERE id = ?",
+      "SELECT id, reservation_id, amount_kobo, kind, status, method, receipt_number, provider FROM payments WHERE id = ?",
       input.paymentId,
     );
     if (!original || original.kind !== "payment" || original.status !== "successful") throw new AppError("NOT_FOUND", "Only a successful payment can be corrected.");
+    if (original.provider === "paystack" && !MONEY_APPROVERS.includes(actor!.role as (typeof MONEY_APPROVERS)[number])) {
+      throw new AppError("FORBIDDEN", "An online payment was checked by Paystack. Only the General Manager or the Owner can correct it.");
+    }
     const corrected = await first<{ total: number }>(
       db,
       "SELECT coalesce(sum(amount_kobo), 0) AS total FROM payments WHERE corrects_payment_id = ? AND status = 'successful'",
