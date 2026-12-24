@@ -76,6 +76,7 @@ function detail(r: RoomTile): { text: string; urgent?: boolean } | null {
     if (r.due === "today") return { text: `${r.guestName} · out today` };
     return { text: r.until ? `${r.guestName} · out ${formatDate(r.until, { year: false })}` : r.guestName };
   }
+  if (r.notCheckedIn && r.guestName) return { text: `${r.guestName} · booked, not checked in`, urgent: true };
   if (r.guestName) return { text: r.guestName };
   if (r.readiness === "cleaning_in_progress") return { text: "Being cleaned" };
   return null;
@@ -102,7 +103,7 @@ export function RoomBoard({ rooms, interactive = true }: { rooms: Array<RoomTile
                       <span className="text-lg font-bold tabular-nums text-ink-900">{r.number}</span>
                       <span className="truncate text-xs text-[#5b6372]">{r.category}</span>
                     </span>
-                    <span key="state" className={cn("w-fit rounded-md px-2 py-0.5 text-xs font-semibold", badge[r.state])}>{roomBoardState[r.state].label}</span>
+                    <span key="state" className={cn("w-fit rounded-md px-2 py-0.5 text-xs font-semibold", badge[r.state])}>{r.notCheckedIn ? "Booked" : roomBoardState[r.state].label}</span>
                     <span key="line" className={cn("block truncate text-[13px]", line?.urgent ? "text-[#a61b1b]" : "text-[#5b6372]")} title={line?.text}>{line?.text ?? "\u00a0"}</span>
                   </>
                 );
@@ -120,7 +121,7 @@ export function RoomBoard({ rooms, interactive = true }: { rooms: Array<RoomTile
                         key={`${r.state}-${r.readiness}-${r.serviceStatus ?? ""}`}
                         className={box}
                         footer={quick}
-                        stateLabel={`${roomBoardState[r.state].label}${r.readiness !== "ready" && r.state !== "maintenance" ? ` · ${r.readiness.replace(/_/g, " ")}` : ""}`}
+                        stateLabel={`${r.notCheckedIn ? "Booked, not checked in" : roomBoardState[r.state].label}${r.readiness !== "ready" && r.state !== "maintenance" ? ` · ${r.readiness.replace(/_/g, " ")}` : ""}`}
                         room={{ id: r.id, number: r.number, category: r.category, readiness: r.readiness, maintenance }}
                       >
                         {body}

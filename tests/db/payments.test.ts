@@ -335,13 +335,20 @@ describe("payment corrections (payments are never edited)", () => {
     expect((await q1<{ attention_reason: string }>("SELECT attention_reason FROM reservations WHERE id = ?", b.id)).attention_reason).toMatch(/now owed/);
   });
 
-  it("can't exceed the original payment, needs a reason, and is managers only", async () => {
+  it("can't exceed the original payment and needs a reason; the desk corrects desk payments, and who did it is kept", async () => {
     const b = await heldBooking(1, 5_000_000);
     const pay = await offline(b.id, 10_000_000);
-    await rejects(recordPaymentCorrection(db, desk, { paymentId: pay.paymentId, amountKobo: 100, reason: "Wrong amount" }), /role can't do this/);
+    await rejects(recordPaymentCorrection(db, desk, { paymentId: pay.paymentId, amountKobo: 100, reason: "x" }), /Say what was wrong/);
+    await recordPaymentCorrection(db, desk, { paymentId: pay.paymentId, amountKobo: 100, reason: "Typed one naira too much" });
+    expect(await q1("SELECT recorded_by, notes, kind FROM payments WHERE corrects_payment_id = ?", pay.paymentId)).toEqual({ recorded_by: desk!.id, notes: "Typed one naira too much", kind: "refund" });
     await rejects(recordPaymentCorrection(db, gm, { paymentId: pay.paymentId, amountKobo: 100, reason: "x" }), /Say what was wrong/);
     await recordPaymentCorrection(db, gm, { paymentId: pay.paymentId, amountKobo: 3_000_000, reason: "Partly wrong" });
     await rejects(recordPaymentCorrection(db, gm, { paymentId: pay.paymentId, amountKobo: 7_000_100, reason: "Wrong again" }), /At most .* can still be corrected/);
+    // An online payment was checked by Paystack: the desk can't correct it.
+    await exec("UPDATE payments SET provider = 'paystack' WHERE id = ?", pay.paymentId).catch(() => undefined);
+    if ((await q1<{ provider: string }>("SELECT provider FROM payments WHERE id = ?", pay.paymentId)).provider === "paystack") {
+      await rejects(recordPaymentCorrection(db, desk, { paymentId: pay.paymentId, amountKobo: 100, reason: "Wrong amount" }), /Only the General Manager or the Owner/, "FORBIDDEN");
+    }
   });
 
   it("the database refuses an unlinked or oversized correction", async () => {

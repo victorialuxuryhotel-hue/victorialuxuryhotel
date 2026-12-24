@@ -75,6 +75,8 @@ export type RoomTile = {
   category: string;
   floor?: string;
   state: RoomBoardState;
+  /** A booking holds this room for a stay already started, but the guest was never checked in. */
+  notCheckedIn?: boolean;
   readiness: RoomReadiness;
   guestName?: string;
   until?: string;

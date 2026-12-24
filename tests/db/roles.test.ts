@@ -45,13 +45,14 @@ describe("hotel manager", () => {
     await overridePaymentRequirement(db, hm, held, "extend", "Guest sending transfer tomorrow");
   });
 
-  it("cannot correct payments, resolve refund flags or give free upgrades", async () => {
+  it("cannot resolve refund flags or give free upgrades (but can correct a desk payment)", async () => {
     const hm = await staffAs("hotel_manager");
     const std = await makeCategory(2, { rateKobo: 5_000_000 });
     const dlx = await makeCategory(1, { rateKobo: 7_000_000 });
     const id = await insertReservation({ categoryId: std.id, checkIn: day(0), checkOut: day(2), roomId: std.roomIds[0], status: "confirmed" });
     const pay = await q1<{ id: string }>("SELECT id FROM payments WHERE reservation_id = ?", id);
-    await rejects(recordPaymentCorrection(db, hm, { paymentId: pay.id, amountKobo: 100, reason: "Wrong amount" }), /role can't do this/);
+    // Since 24 Dec desk staff and hotel managers correct desk payments themselves (recorded with who and why).
+    await recordPaymentCorrection(db, hm, { paymentId: pay.id, amountKobo: 100, reason: "Wrong amount" });
     await exec("UPDATE reservations SET attention_reason = 'Overpaid' WHERE id = ?", id);
     await rejects(resolveAttention(db, hm, id, "Refunded the guest"), /role can't do this/);
     await rejects(assignRoom(db, hm, id, dlx.roomIds[0]!, { waiveCharge: true }), /Only the general manager or owner/);

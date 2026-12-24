@@ -168,15 +168,18 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
 
   if (!v.payment) {
     const minutes = (await first<{ m: number }>(db, "SELECT walkin_hold_minutes AS m FROM hotel_settings WHERE id = 1"))?.m ?? 30;
+    // The room the desk picked is kept: when the payment is recorded the guest gets this room, not the first free
+    // one of the type (the desk then had to move them, and when they forgot, the board showed the wrong room free).
+    const wanted = v.roomId ? await first<{ id: string }>(db, "SELECT id FROM rooms WHERE id = ? AND category_id = ? AND is_active = 1 AND service_status = 'in_service'", v.roomId, cat.id) : null;
     stmts.push(
       db
         .prepare(
           `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
-             discount_pct, discount_kobo, promo_code)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?)`,
+             discount_pct, discount_kobo, promo_code, preferred_room_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?, ?)`,
         )
         .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id,
-          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null),
+          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null, wanted?.id ?? null),
       activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes${promoNote}`, { source: "walk_in", total_kobo: total, ...promoMeta }),
     );
     await writeBatch(db, actor, stmts).catch((err: unknown) => rethrowWalkIn(err, cat.name));

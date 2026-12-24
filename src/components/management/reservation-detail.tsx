@@ -61,6 +61,7 @@ export function ReservationDetailView({
   rooms,
   canOverride = false,
   canApprove = false,
+  canCorrect = false,
   canManage = true,
   maxGuests,
   justCreated,
@@ -78,6 +79,8 @@ export function ReservationDetailView({
   rooms: RoomOption[];
   canOverride?: boolean;
   canApprove?: boolean;
+  /** May correct a desk payment recorded wrongly (any desk staff); online payments need canApprove. */
+  canCorrect?: boolean;
   canManage?: boolean;
   maxGuests: number;
   justCreated?: boolean;
@@ -281,7 +284,7 @@ export function ReservationDetailView({
                               {p.paidAt ? formatDateTime(p.paidAt) : null}
                               {p.correctedKobo ? ` · ${formatNaira(p.correctedKobo)} corrected` : ""}
                             </span>
-                            {canApprove && p.amountKobo - (p.correctedKobo ?? 0) > 0 ? (
+                            {(canApprove || (canCorrect && p.provider !== "paystack")) && p.amountKobo - (p.correctedKobo ?? 0) > 0 ? (
                               <CorrectPaymentForm
                                 paymentId={p.id}
                                 reservationId={r.id}

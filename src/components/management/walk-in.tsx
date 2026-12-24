@@ -180,7 +180,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
         guests,
         categoryId: typeId ?? "",
         promoCode: promo?.code ?? null,
-        roomId: paying ? roomId : null,
+        roomId, // unpaid too: the chosen room is kept for when the payment is recorded
         payment: paying ? { method, reference: ref || null, senderName: sender || null, slipLast4: slip || null, terminal: terminal || null, confirmReceived: method === "bank_transfer" ? seen : true, duplicateOk } : null,
         card: paying ? cardToSend(card) : null,
       });

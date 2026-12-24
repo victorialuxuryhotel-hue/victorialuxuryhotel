@@ -255,4 +255,13 @@ describe("returning guests and finding payments", () => {
       await rejects(releaseUnpaidHold(db, desk, held.id), /./);
     }
   });
+
+  it("save without paying keeps the room the desk chose: the payment puts the guest in it, not the first free room", async () => {
+    const c = await makeCategory(3);
+    const chosen = c.roomIds[2]!;
+    const w = await walkInFor(c.id, chosen, { payment: null, card: null, roomId: chosen });
+    expect(await q1("SELECT room_id, preferred_room_id FROM reservations WHERE id = ?", w.id)).toEqual({ room_id: null, preferred_room_id: chosen });
+    await recordOfflinePayment(db, desk, { reservationId: w.id, amountKobo: 5_000_000, method: "cash", paidOn: tonight(), confirmReceived: true });
+    expect((await q1<{ room_id: string }>("SELECT room_id FROM reservations WHERE id = ?", w.id)).room_id).toBe(chosen);
+  });
 });

@@ -42,6 +42,7 @@ async function Content({ params, searchParams }: PageProps<"/app/reservations/[i
       maxGuests={r.maxGuests}
       canOverride={canOverride}
       canApprove={can(staff.role, "payments.approve")}
+      canCorrect={can(staff.role, "payments.record") && can(staff.role, "reservations.manage")}
       canManage={can(staff.role, "reservations.manage")}
       manager={manager}
       stayTimes={{ checkIn: checkInWhen(rules.checkInTime), checkOut: checkOutWhen(rules.checkOutTime) }}

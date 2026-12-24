@@ -58,7 +58,12 @@ export async function roomBoard(): Promise<BoardRoom[]> {
     .map((room) => {
       const roomStays = byRoom.get(room.id) ?? [];
       const inHouse = roomStays.find((s) => s.status === "checked_in");
-      const arriving = roomStays.find((s) => s.status !== "checked_in" && s.check_in === today);
+      // A booking that holds the room today: arriving today, or already started and never checked in (a walk-in
+      // taken after midnight, the second night of a stay, the check-out morning). Either way the room is not free:
+      // it used to show as Available, and the desk gave it to someone else.
+      const arriving =
+        roomStays.find((s) => s.status !== "checked_in" && s.check_in === today) ??
+        roomStays.find((s) => s.status !== "checked_in" && s.check_in < today && s.check_out >= today);
       const { state, due } = boardState(
         { serviceStatus: room.service_status, readiness: room.readiness, inHouse: inHouse ? { checkOut: inHouse.check_out } : null, arrivingToday: Boolean(arriving) },
         today,
@@ -74,6 +79,7 @@ export async function roomBoard(): Promise<BoardRoom[]> {
         readiness: room.readiness,
         serviceStatus: room.service_status,
         guestName: stay?.guest_name,
+        notCheckedIn: !inHouse && Boolean(arriving) && arriving!.check_in < today,
         until: inHouse?.check_out,
         due,
         note: room.maintenance_note ?? undefined,
