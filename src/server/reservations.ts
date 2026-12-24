@@ -48,7 +48,7 @@ const createSchema = z.object({
   moreRequestIds: z.string().max(400).optional(),
 });
 
-type Created = { id: string; next: string; group?: string; phone?: string };
+type Created = { id: string; next: string; group?: string; phone?: string; groupId?: string };
 export async function createReservation(_prev: ActionResult<Created> | null, formData: FormData): Promise<ActionResult<Created>> {
   const result = await run("reservation.create", async () => {
     const staff = await authorize("reservations.manage");
@@ -68,14 +68,14 @@ export async function createReservation(_prev: ActionResult<Created> | null, for
       if (!v.requestId || more.length !== rooms - 1) throw new AppError("VALIDATION", "Reload the page and try again.");
       const made = await engine.createStaffReservations(await getDb(), actorOf(staff), details, [v.requestId, ...more]);
       refresh();
-      return { id: made[0]!.id, next: "group", group: made.map((m) => m.reference).join(","), phone: v.phone };
+      return { id: made[0]!.id, next: "group", group: made.map((m) => m.reference).join(","), phone: v.phone, groupId: v.requestId };
     }
     const res = await engine.createStaffReservation(await getDb(), actorOf(staff), { ...details, requestId: v.requestId });
     refresh();
     return { id: res.id, next: v.next ?? "reservation" };
   });
   // Several rooms: the list of this guest's bookings, each to be paid and checked in.
-  if (result.ok && result.data.next === "group") redirect(`/app/reservations?tab=all&q=${encodeURIComponent(result.data.phone ?? "")}&together=${encodeURIComponent(result.data.group ?? "")}`);
+  if (result.ok && result.data.next === "group") redirect(`/app/reservations?tab=all&q=${encodeURIComponent(result.data.phone ?? "")}&together=${encodeURIComponent(result.data.group ?? "")}&group=${result.data.groupId ?? ""}`);
   if (result.ok) redirect(result.data.next === "payment" ? `/app/payments/record?reservation=${result.data.id}&created=1` : `/app/reservations/${result.data.id}?created=1`);
   return result;
 }

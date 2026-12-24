@@ -130,12 +130,12 @@ export async function getReservation(
     ListRow & {
       category_id: string; room_id: string | null; guest_id: string; nightly_rate_kobo: number; nights: number; special_requests: string | null;
       created_at: string; guest_email: string | null; max_occupancy: number; creator: string | null; public_token: string;
-      room_kobo: number; extras_kobo: number; room_change_kobo: number; discount_kobo: number; promo_code: string | null;
+      room_kobo: number; extras_kobo: number; room_change_kobo: number; discount_kobo: number; promo_code: string | null; group_id: string | null;
     }
   >(
     db,
     `SELECT ${LIST_COLUMNS}, r.category_id, r.room_id, r.guest_id, r.nightly_rate_kobo, r.nights, r.special_requests, r.created_at, r.public_token,
-            r.total_amount_kobo AS room_kobo, r.extras_kobo, r.room_change_kobo, r.discount_kobo, r.promo_code,
+            r.total_amount_kobo AS room_kobo, r.extras_kobo, r.room_change_kobo, r.discount_kobo, r.promo_code, r.group_id,
             g.email AS guest_email, c.max_occupancy, s.full_name AS creator
      ${LIST_FROM} LEFT JOIN staff_profiles s ON s.id = r.created_by
      WHERE r.id = ?`,
@@ -207,6 +207,7 @@ export async function getReservation(
     roomChangeKobo: r.room_change_kobo,
     discountKobo: r.discount_kobo,
     promoCode: r.promo_code ?? undefined,
+    groupId: r.group_id ?? undefined,
     specialRequests: r.special_requests ?? undefined,
     createdAt: r.created_at,
     createdBy: r.creator ?? undefined,

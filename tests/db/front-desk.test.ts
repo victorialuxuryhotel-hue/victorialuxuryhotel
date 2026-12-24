@@ -6,6 +6,7 @@ import { recordOfflinePayment } from "@/server/domain/payments";
 import { changeReservationDates, createStaffReservations } from "@/server/domain/reservations";
 import { availabilityForStay, findGuestsByName, lastRegistrationOf, releaseUnpaidHold } from "@/server/domain/staff-booking";
 import { listPaymentsFor } from "@/server/domain/payment-list";
+import { bookingGroup, recordGroupPayment } from "@/server/domain/groups";
 import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, owner, q, q1, rejects, status } from "./helpers";
 
@@ -311,5 +312,33 @@ describe("returning guests and finding payments", () => {
     // The form sent again (a double tap, slow Wi-Fi): the same three bookings, no more.
     expect((await createStaffReservations(db, desk, stay, ids)).map((m) => m.id)).toEqual(made.map((m) => m.id));
     expect((await q("SELECT 1 FROM reservations WHERE category_id = ?", c.id)).length).toBe(3);
+  });
+
+  it("one payment for rooms booked together: a payment and receipt per room, the right amounts, and a retry pays nothing twice", async () => {
+    const c = await makeCategory(3, { rateKobo: 5_000_000 });
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const made = await createStaffReservations(db, desk, { categoryId: c.id, checkIn: day(0), checkOut: day(2), guests: 1, source: "walk_in", fullName: "Family Head", phone: `0810 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`, email: null }, ids);
+    const groupId = ids[0]!;
+    // One room is paid alone first: the group payment covers only the other two.
+    await recordOfflinePayment(db, desk, { reservationId: made[0]!.id, amountKobo: 10_000_000, method: "cash", paidOn: day(0), confirmReceived: true });
+    const group = (await bookingGroup(db, desk, groupId))!;
+    expect(group.rooms).toHaveLength(3);
+    expect(group.payable.map((r) => r.id)).toEqual([made[1]!.id, made[2]!.id]);
+    expect(group.owedKobo).toBe(20_000_000);
+
+    const pay = { groupId, method: "bank_transfer" as const, reference: `GRP-${rand()}`, paidOn: day(0), confirmReceived: true, paymentIds: [crypto.randomUUID(), crypto.randomUUID()] };
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 19_000_000 }), /amount owed changed/, "CONFLICT");
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000, confirmReceived: false }), /Confirm that the hotel has received/);
+    const done = await recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000 });
+    expect(done.totalKobo).toBe(20_000_000);
+    expect(done.receipts.map((r) => [r.reference, r.amountKobo])).toEqual([[made[1]!.reference, 10_000_000], [made[2]!.reference, 10_000_000]]);
+    for (const m of made) expect(await status(m.id)).toBe("confirmed");
+    expect((await bookingGroup(db, desk, groupId))!.owedKobo).toBe(0);
+    // Sent again (double tap): the same two receipts, and still exactly one payment per room.
+    const again = await recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000 });
+    expect(again.receipts.map((r) => r.receiptNumber)).toEqual(done.receipts.map((r) => r.receiptNumber));
+    expect((await q1<{ n: number }>("SELECT count(*) AS n FROM payments p JOIN reservations r ON r.id = p.reservation_id WHERE r.group_id = ? AND p.status = 'successful'", groupId)).n).toBe(3);
+    // A fresh form once everything is paid is refused.
+    await rejects(recordGroupPayment(db, desk, { ...pay, expectedKobo: 20_000_000, paymentIds: [crypto.randomUUID(), crypto.randomUUID()] }), /already paid/);
   });
 });

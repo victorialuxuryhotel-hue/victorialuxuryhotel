@@ -12,6 +12,8 @@ import { recordOfflinePayment as record, recordPaymentCorrection } from "./domai
 import { checkPayment } from "./domain/payment-checks";
 import { reportPaymentIssue, resolvePaymentIssue } from "./domain/payment-details";
 import { deliverEmails } from "./notifications";
+import { recordGroupPayment } from "./domain/groups";
+import { hotelToday } from "@/lib/hotel-date";
 
 const schema = z.object({
   reservationId: z.uuid(),
@@ -137,6 +139,34 @@ export async function closeDebitIssue(_prev: ActionResult | null, formData: Form
     return { ok: true, data: undefined };
   } catch (err) {
     if (!(err instanceof AppError) || err.code === "INTERNAL") logger.error("payment.issue_close_failed", err);
+    return toActionError(err);
+  }
+}
+
+const groupSchema = z.object({
+  groupId: z.uuid(),
+  expectedKobo: z.number().int().positive().max(10_000_000_000),
+  method: z.enum(["cash", "bank_transfer", "pos_terminal"]),
+  reference: z.string().trim().max(80).nullish(),
+  senderName: z.string().trim().max(80).nullish(),
+  slipLast4: z.string().trim().max(4).nullish(),
+  terminal: z.string().trim().max(40).nullish(),
+  confirmReceived: z.boolean(),
+  duplicateOk: z.boolean().optional(),
+  paymentIds: z.array(z.uuid()).min(1).max(8),
+});
+
+/** One payment from the guest for every room booked together that still owes: a payment and receipt per room. */
+export async function payGroup(input: z.input<typeof groupSchema>): Promise<ActionResult<{ totalKobo: number; receipts: { reference: string; receiptNumber: string; amountKobo: number }[] }>> {
+  try {
+    const staff = await authorize("payments.record");
+    const v = groupSchema.parse(input);
+    const result = await recordGroupPayment(await getDb(), actorOf(staff), { ...v, paidOn: hotelToday() });
+    after(() => deliverEmails());
+    refresh();
+    return { ok: true, data: result };
+  } catch (err) {
+    if (!(err instanceof AppError) || err.code === "INTERNAL") logger.error("payment.group_failed", err);
     return toActionError(err);
   }
 }

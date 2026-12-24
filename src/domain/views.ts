@@ -61,6 +61,8 @@ export type ReservationDetail = ReservationRow & {
   roomChangeKobo: number;
   discountKobo: number;
   promoCode?: string;
+  /** Set when this room was booked together with others for the same guest. */
+  groupId?: string;
   specialRequests?: string;
   createdAt: string;
   createdBy?: string;

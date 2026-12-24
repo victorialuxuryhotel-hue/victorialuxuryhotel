@@ -6,7 +6,9 @@ import { z } from "zod";
 import { ReservationDetailView } from "@/components/management/reservation-detail";
 import { LoadingState } from "@/components/ui/feedback";
 import { can, canAny } from "@/lib/auth/permissions";
-import { requireStaff } from "@/server/auth";
+import { actorOf, requireStaff } from "@/server/auth";
+import { getDb } from "@/server/db";
+import { bookingGroup } from "@/server/domain/groups";
 import { getReservation, hotelToday } from "@/server/queries/reservations";
 import { assignableRooms } from "@/server/queries/rooms";
 import { managerToAskForDesk } from "@/server/queries/settings";
@@ -29,6 +31,7 @@ async function Content({ params, searchParams }: PageProps<"/app/reservations/[i
     publicBookingRules(),
   ]);
   const sp = await searchParams;
+  const group = r.groupId ? await bookingGroup(await getDb(), actorOf(staff), r.groupId) : null;
   return (
     <ReservationDetailView
       r={r}
@@ -43,6 +46,7 @@ async function Content({ params, searchParams }: PageProps<"/app/reservations/[i
       canOverride={canOverride}
       canApprove={can(staff.role, "payments.approve")}
       canCorrect={can(staff.role, "payments.record") && can(staff.role, "reservations.manage")}
+      group={group && group.rooms.length > 1 ? { id: group.id, owedKobo: group.owedKobo, canPay: can(staff.role, "payments.record"), rooms: group.rooms.map((g) => ({ id: g.id, reference: g.reference, status: g.status, category: g.category, roomNumber: g.roomNumber, owedKobo: g.owedKobo })) } : undefined}
       canManage={can(staff.role, "reservations.manage")}
       manager={manager}
       stayTimes={{ checkIn: checkInWhen(rules.checkInTime), checkOut: checkOutWhen(rules.checkOutTime) }}

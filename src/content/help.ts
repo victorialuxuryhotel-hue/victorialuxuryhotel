@@ -64,6 +64,11 @@ export const screenHelp: Record<string, ScreenHelp> = {
     task: "Update a guest's details",
     steps: ["Change the phone number or email and save.", "Open any stay from the list to work on that booking.", "What the guest owes across stays shows at the top."],
   },
+  "/app/receipts": {
+    purpose: "Every receipt the hotel has given, for rooms and for the restaurant and bar.",
+    task: "Find a receipt and print it again",
+    steps: ["Type the receipt number, the guest's name or phone, the booking reference or the amount.", "The list narrows as you type.", "Tap the receipt number to open it, then print."],
+  },
   "/app/payments": {
     purpose: "Payments taken: today's at the desk, with receipts.",
     task: "Find a receipt",

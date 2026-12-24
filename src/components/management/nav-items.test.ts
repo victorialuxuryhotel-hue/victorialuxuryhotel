@@ -10,7 +10,7 @@ const visible = (role: StaffRole) =>
 
 describe("menu by role", () => {
   it("front desk sees only daily work, never the dashboard", () => {
-    expect(visible("front_desk")).toEqual([{ label: "Daily work", items: ["Today", "Bookings", "Calendar", "Rooms", "Guests", "Payments", "Hall bookings", "Company bills"] }]);
+    expect(visible("front_desk")).toEqual([{ label: "Daily work", items: ["Today", "Bookings", "Calendar", "Rooms", "Guests", "Payments", "Receipts", "Hall bookings", "Company bills"] }]);
   });
   it("the general manager runs the hotel and can view the restaurant & bar, but not sell or change it", () => {
     const groups = visible("general_manager");
@@ -25,7 +25,7 @@ describe("menu by role", () => {
   });
   it("finance sees money only, including the restaurant & bar's", () => {
     expect(visible("finance")).toEqual([
-      { label: "Daily work", items: ["Payments"] },
+      { label: "Daily work", items: ["Payments", "Receipts"] },
       { label: "Restaurant & bar", items: ["Orders & receipts", "Daily closing", "Stock", "Sales reports"] },
       { label: "Running the hotel", items: ["Dashboard", "Reports"] },
     ]);

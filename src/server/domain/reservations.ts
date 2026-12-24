@@ -99,6 +99,8 @@ type CreateInput = {
   preferredRoomId?: string | null;
   extraIds?: string[];
   promoCode?: string | null;
+  /** Set on every room of a booking made for several rooms at once. */
+  groupId?: string | null;
   source: ReservationRow["source"];
   createdBy: string | null;
   holdMinutes: number;
@@ -200,13 +202,13 @@ async function createReservation(db: Db, actor: Actor, input: CreateInput): Prom
         .prepare(
           `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, room_id, check_in, check_out, guest_count,
              nightly_rate_kobo, total_amount_kobo, status, source, special_requests, hold_expires_at, created_by,
-             extras_kobo, discount_pct, discount_kobo, promo_code, preferred_room_id)
-           VALUES (?, ?, ?, ${guestExpr}, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             extras_kobo, discount_pct, discount_kobo, promo_code, preferred_room_id, group_id)
+           VALUES (?, ?, ?, ${guestExpr}, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id, reference, publicToken, guestParam, cat.id, null, input.checkIn, input.checkOut, input.guests,
           cat.nightly_rate_kobo, total, input.source, input.specialRequests?.trim() || null, holdExpiresAt, input.createdBy,
-          extrasKobo, discountPct, discountKobo, promo ? code : null, input.preferredRoomId ?? null,
+          extrasKobo, discountPct, discountKobo, promo ? code : null, input.preferredRoomId ?? null, input.groupId ?? null,
         ),
       ...extras.map((e) =>
         db
@@ -298,6 +300,7 @@ export async function createStaffReservations(
       ...input,
       guestId,
       requestId,
+      groupId: rooms > 1 ? requestIds[0] : null,
       preferredRoomId: i === 0 ? input.preferredRoomId : null,
       specialRequests: rooms > 1 ? [`Room ${i + 1} of ${rooms} booked together`, input.specialRequests?.trim()].filter(Boolean).join(". ") : input.specialRequests,
     });

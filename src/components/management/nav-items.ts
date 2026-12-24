@@ -1,5 +1,6 @@
 import {
   Stamp,
+  Receipt,
   Smartphone,
   FileText, BarChart3, BedDouble, BookOpen, CalendarCheck, CalendarDays, ClipboardCheck, CreditCard, LayoutDashboard, Package, Presentation, ScrollText, Settings, ShieldCheck, Sun, Tags, TrendingUp, Users, UtensilsCrossed } from "lucide-react";
 import type { Permission } from "@/lib/auth/permissions";
@@ -17,6 +18,7 @@ export const managementNavGroups: readonly NavGroup[] = [
       { href: "/app/rooms", label: "Rooms", icon: BedDouble, permission: ["rooms.status"] },
       { href: "/app/guests", label: "Guests", icon: Users, permission: ["guests.manage"] },
       { href: "/app/payments", label: "Payments", icon: CreditCard, permission: ["payments.record", "reports.view"] },
+      { href: "/app/receipts", label: "Receipts", icon: Receipt, permission: ["payments.record", "reports.view"] },
       { href: "/app/events", label: "Hall bookings", icon: Presentation, permission: ["events.manage"] },
       { href: "/app/bills", label: "Company bills", icon: FileText, permission: ["bills.manage"] },
     ],
