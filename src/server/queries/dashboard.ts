@@ -72,7 +72,7 @@ const toPayment = (p: P): PaymentRow => ({
 
 export type ListedPaymentRow = PaymentRow & { at: string; recordedById?: string; kind: "payment" | "refund"; toConfirm: boolean };
 
-export async function listPayments(opts: { view?: string; page?: number; size?: number }) {
+export async function listPayments(opts: { view?: string; page?: number; size?: number; q?: string }) {
   const staff = await authorizeRead(["payments.record", "reports.view"]);
   const { view, rows } = await listPaymentsFor(await getDb(), actorOf(staff), opts);
   return {

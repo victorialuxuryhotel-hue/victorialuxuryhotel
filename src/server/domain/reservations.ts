@@ -423,7 +423,9 @@ export async function checkInReservation(db: Db, actor: Actor, reservationId: st
     const owed = dueOf(res) - (await netPaid(db, res.id));
     if (owed > 0) throw new AppError("VALIDATION", `${naira(owed)} owed. Take the payment before check-in.`);
     // Before the 06:00 cut-off last night is still running: a 2am walk-in booked for it can check in.
-    if (res.check_out <= tonight()) throw new AppError("VALIDATION", "This stay has already ended.");
+    // Check-out day still counts: a guest the desk forgot to check in can be checked in, then out, that morning
+    // (otherwise the only button left was "Mark no-show"). Earlier stays stay closed.
+    if (res.check_out < tonight()) throw new AppError("VALIDATION", "This stay has already ended.");
     if (!res.room_id) throw new AppError("VALIDATION", "Assign a room before checking in.");
     const room = (await loadRoom(db, res.room_id))!;
     if (room.service_status !== "in_service") throw new AppError("UNAVAILABLE", `Room ${room.room_number} is under maintenance. Assign another room.`);

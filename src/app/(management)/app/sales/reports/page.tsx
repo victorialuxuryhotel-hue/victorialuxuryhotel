@@ -32,10 +32,11 @@ const seg = (on: boolean) => cn("flex h-10 items-center whitespace-nowrap rounde
 function Table({ head, rows, empty }: { head: string[]; rows: (string | number)[][]; empty: string }) {
   if (!rows.length) return <p className="px-4 py-4 text-sm text-ink-500">{empty}</p>;
   return (
-    <div className="relative overflow-x-auto">
+    // Long lists (a month of days, the whole menu) scroll inside their panel; the headings stay in view.
+    <div className="relative max-h-[27rem] overflow-auto">
       <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-hairline text-[13px] text-ink-500">
+        <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-hairline)]">
+          <tr className="text-[13px] text-ink-500">
             {head.map((h, i) => <th key={h} scope="col" className={cn("px-4 py-2.5 font-medium", i ? "text-right" : "text-left")}>{h}</th>)}
           </tr>
         </thead>
@@ -90,7 +91,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     <>
       <PageHeader title="Sales reports" description="Restaurant and bar sales, stock and money" />
       <div className="space-y-4 px-4 py-5 lg:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky top-0 z-20 -mx-4 border-b border-hairline bg-ivory-100/95 px-4 py-2.5 backdrop-blur lg:-mx-8 lg:px-8 flex flex-wrap items-center gap-3">
           <nav aria-label="Period" className="flex w-fit gap-1 rounded-lg bg-[#eae7df] p-1">
             {(Object.keys(FIXED) as (keyof typeof FIXED)[]).map((k) => (
               <Link key={k} href={q({ range: k })} aria-current={k === range ? "page" : undefined} className={seg(k === range)}>{FIXED[k]}</Link>

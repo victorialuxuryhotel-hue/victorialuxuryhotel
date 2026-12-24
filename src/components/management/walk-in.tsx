@@ -11,7 +11,7 @@ import { addDays } from "@/lib/hotel-date";
 import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { walkInGuest } from "@/server/front-desk";
-import { lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
+import { guestLastCard, lookupGuestsByName, lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
 import { stayPrice } from "@/domain/pricing";
 import type { PhoneMatch, TypeAvailability, UnpaidHold } from "@/server/domain/staff-booking";
 import { cardToSend, emptyCard, RegistrationFields, type Card } from "./check-in-out";
@@ -130,10 +130,23 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   // Returning guest: look up by phone as it's typed.
   useEffect(() => {
     const n = ++lookup.current;
-    if (phone.replace(/\D/g, "").length < 7) return;
-    const t = setTimeout(() => void lookupGuestsByPhone(phone).then((m) => n === lookup.current && setMatches(m)), 250);
+    if (guest) return;
+    const byPhone = phone.replace(/\D/g, "").length >= 7;
+    if (!byPhone && name.trim().length < 3) return;
+    // By phone once enough digits are typed; otherwise by name, so a regular guest is one tap away.
+    const t = setTimeout(() => void (byPhone ? lookupGuestsByPhone(phone) : lookupGuestsByName(name)).then((m) => n === lookup.current && setMatches(m)), 250);
     return () => clearTimeout(t);
-  }, [phone]);
+  }, [phone, name, guest]);
+
+  // A returning guest: their phone and last registration card are filled in (the ID shows as its last 4 only).
+  const pickGuest = (m: PhoneMatch) => {
+    setGuest(m);
+    if (m.phone) setPhone(m.phone);
+    void guestLastCard(m.id).then((c) => {
+      if (!c) return;
+      setCard((now) => (now.address.trim() || now.idNumber.trim() ? now : { ...now, idType: c.idType, idNumber: c.idLast4, address: c.address, comingFrom: c.comingFrom, nationality: c.nationality, purpose: c.purpose }));
+    });
+  };
 
   // Rooms free for tonight for the chosen nights.
   const [reloads, setReloads] = useState(0);
@@ -206,10 +219,10 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
               <Input id="name" value={guest?.name ?? name} onChange={(e) => { setName(e.target.value); setGuest(null); }} maxLength={120} className="w-72" />
             </Field>
           </div>
-          {!guest && matches.length && phone.replace(/\D/g, "").length >= 7 ? (
+          {!guest && matches.length && (phone.replace(/\D/g, "").length >= 7 || name.trim().length >= 3) ? (
             <div className="flex flex-wrap gap-2">
               {matches.map((m) => (
-                <button key={m.id} type="button" onClick={() => setGuest(m)} className="w-fit rounded-lg border border-hairline px-3 py-2 text-left text-sm hover:border-navy-700">
+                <button key={m.id} type="button" onClick={() => pickGuest(m)} className="w-fit rounded-lg border border-hairline px-3 py-2 text-left text-sm hover:border-navy-700">
                   <span className="font-semibold text-ink-900">{m.name}</span> <span className="text-ink-500">· {m.phone} · {m.stays} past stay{m.stays === 1 ? "" : "s"}</span>
                 </button>
               ))}

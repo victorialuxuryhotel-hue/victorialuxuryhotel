@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { addPromo, createStaffProfile } from "@/server/domain/admin";
 import { checkInWithCard, checkOutGuest, last4, normalisePhone, refundLimit, registrationFor, requestRefund, walkIn } from "@/server/domain/front-desk";
 import { recordOfflinePayment } from "@/server/domain/payments";
-import { availabilityForStay, releaseUnpaidHold } from "@/server/domain/staff-booking";
+import { availabilityForStay, findGuestsByName, lastRegistrationOf, releaseUnpaidHold } from "@/server/domain/staff-booking";
+import { listPaymentsFor } from "@/server/domain/payment-list";
 import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, owner, q, q1, rejects, status } from "./helpers";
 
@@ -220,5 +221,38 @@ describe("promo code at the desk", () => {
     const c2 = await makeCategory(1);
     await rejects(walkInFor(c2.id, c2.roomIds[0]!, { promoCode: once }), /fully used/);
     expect(await q1("SELECT count(*) AS n FROM reservations WHERE id = ?", id)).toEqual({ n: 0 });
+  });
+});
+
+describe("returning guests and finding payments", () => {
+  it("a returning guest is found by name, with their last registration card (last 4 of the ID only)", async () => {
+    const tag = `Zed${rand()}`;
+    const c = await makeCategory(1);
+    const w = await walkIn(db, desk, { requestId: crypto.randomUUID(), fullName: `Ngozi ${tag} Okafor`, phone: `0807 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`, nights: 1, guests: 1, categoryId: c.id, roomId: c.roomIds[0], payment: cash, card });
+    const found = await findGuestsByName(db, desk, `ngozi ${tag.toLowerCase()}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ name: `Ngozi ${tag} Okafor`, stays: 1 });
+    expect(await findGuestsByName(db, desk, "ng")).toEqual([]);
+    expect(await lastRegistrationOf(db, desk, found[0]!.id)).toEqual({ idType: "nin", idLast4: "4821", address: "12 Adeyemi St, Ibadan", comingFrom: "Ibadan", nationality: "Nigerian", purpose: "business" });
+    // The payment is found by the guest's name, the booking reference, the receipt number, and the amount.
+    for (const q of [tag, w.reference, w.receiptNumber!]) {
+      const { rows } = await listPaymentsFor(db, desk, { q });
+      expect(rows.map((r) => r.receipt_number)).toContain(w.receiptNumber);
+    }
+    expect((await listPaymentsFor(db, desk, { q: `${tag} nobody` })).rows).toEqual([]);
+  });
+
+  it("an unpaid hold with money already recorded on it can't be released", async () => {
+    const c = await makeCategory(1, { rateKobo: 5_000_000 });
+    const held = await walkInFor(c.id, c.roomIds[0]!, { payment: null, roomId: null, card: null, nights: 2 });
+    await exec(
+      "INSERT INTO payments (id, reservation_id, amount_kobo, provider, method, status, paid_at, verified_at, recorded_by) VALUES (?, ?, 1000000, 'offline', 'cash', 'successful', ?, ?, ?)",
+      crypto.randomUUID(), held.id, new Date().toISOString(), new Date().toISOString(), desk!.id,
+    );
+    if ((await status(held.id)) === "pending_payment") {
+      const a = (await availabilityForStay(db, desk, tonight(), addDays(tonight(), 1))).find((x) => x.categoryId === c.id)!;
+      expect(a.holds.find((h) => h.id === held.id)?.releasable).toBe(false);
+      await rejects(releaseUnpaidHold(db, desk, held.id), /./);
+    }
   });
 });

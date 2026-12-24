@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { occupancyReport } from "@/server/domain/reports";
 import { recordOfflinePayment } from "@/server/domain/payments";
 import { assignRoom, changeReservationDates, checkInReservation, checkOutReservation, markNoShow, undoAction, updateRoomStatus } from "@/server/domain/reservations";
+import { addDays, tonight } from "@/lib/hotel-date";
 import { day, db, desk, exec, gm, insertReservation, makeCategory, q1, rejects } from "./helpers";
 
 async function checkedIn(rooms = 1) {
@@ -79,5 +80,23 @@ describe("edge cases", () => {
     await recordOfflinePayment(db, desk, { reservationId: id, amountKobo: 5_000_000, method: "cash", paidOn: day(0), confirmReceived: true });
     expect((await q1<{ check_out: string }>("SELECT check_out FROM reservations WHERE id = ?", id)).check_out).toBe(day(2));
     expect((await checkOutReservation(db, desk, id)).balance).toBe(0);
+  });
+
+  it("a paid guest the desk forgot to check in can still be checked in and out on the check-out morning, not only marked no-show", async () => {
+    const c = await makeCategory(1);
+    const night = tonight();
+    const id = await insertReservation({ categoryId: c.id, checkIn: addDays(night, -1), checkOut: night, roomId: c.roomIds[0], status: "confirmed" });
+    await exec("UPDATE rooms SET readiness = 'ready' WHERE id = ?", c.roomIds[0]);
+    await checkInReservation(db, desk, id);
+    await checkOutReservation(db, desk, id);
+    expect((await q1<{ status: string }>("SELECT status FROM reservations WHERE id = ?", id)).status).toBe("checked_out");
+  });
+
+  it("a stay that ended on an earlier day still can't be checked in", async () => {
+    const c = await makeCategory(1);
+    const night = tonight();
+    const id = await insertReservation({ categoryId: c.id, checkIn: addDays(night, -2), checkOut: addDays(night, -1), roomId: c.roomIds[0], status: "confirmed" });
+    await exec("UPDATE rooms SET readiness = 'ready' WHERE id = ?", c.roomIds[0]);
+    await rejects(checkInReservation(db, desk, id), /already ended/);
   });
 });

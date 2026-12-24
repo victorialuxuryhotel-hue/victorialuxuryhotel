@@ -12,7 +12,8 @@ export const ACTIVITY_CATEGORIES: Record<Exclude<ActivityCategory, "all">, { lab
   exports: { label: "Downloads", prefixes: ["export."] },
 };
 
-export const ROUTINE_ACTIONS = ["payment.started", "room.status_updated", "staff.view_as_started", "staff.view_as_ended"] as const;
+// staff.browser (which browser someone signed in with) is noise in the day-to-day list: shown with routine events.
+export const ROUTINE_ACTIONS = ["payment.started", "room.status_updated", "staff.view_as_started", "staff.view_as_ended", "staff.browser"] as const;
 
 export function activityCategory(v: string | undefined): ActivityCategory {
   return v && v in ACTIVITY_CATEGORIES ? (v as ActivityCategory) : "all";

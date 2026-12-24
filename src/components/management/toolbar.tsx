@@ -1,7 +1,7 @@
 import Form from "next/form";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
-import { Input } from "@/components/ui/form";
+import { LiveSearchInput } from "./live-search";
 import { FilterMenu } from "./filter-menu";
 import { cn } from "@/lib/utils/cn";
 import { FiltersToggle } from "./filters-toggle";
@@ -38,7 +38,7 @@ export function ListToolbar({
       <label className="relative md:w-80">
         <span className="sr-only">Search</span>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
-        <Input type="search" name="q" placeholder={placeholder} defaultValue={defaultQuery} data-search="" aria-keyshortcuts="/" className="h-11 pl-9 text-sm md:h-10 pointer-fine:md:pr-9" />
+        <LiveSearchInput placeholder={placeholder} defaultQuery={defaultQuery} className="h-11 pl-9 text-sm md:h-10 pointer-fine:md:pr-9" />
         <SlashHint />
       </label>
       {filters ? <FiltersToggle initiallyOpen={filtersActive}>{filters}</FiltersToggle> : null}

@@ -2,6 +2,7 @@ import type { PaymentMethod, PaymentStatus } from "@/domain/status";
 import { effectivePaymentView, type PaymentView } from "@/lib/auth/permissions";
 import { hotelToday } from "@/lib/hotel-date";
 import { ALL_STAFF, all, first, requireRole, type Actor, type Db } from "../db";
+import { cleanSearch } from "../db-errors";
 
 const PAYMENT_READERS = [...ALL_STAFF, "finance"] as const;
 
@@ -17,6 +18,29 @@ export function paymentScopeSql(view: PaymentView, staffId: string, today: strin
     case "mine":
       return { where: "p.recorded_by = ?", params: [staffId] };
   }
+}
+
+/**
+ * Find payments by guest name, phone or email, booking reference, receipt number, transfer reference, sender's name,
+ * POS slip digits, who recorded it, or the amount in naira. A phone typed the local way (0803…) matches +234803….
+ */
+export function paymentSearchSql(q: string): { where: string; params: unknown[] } {
+  const like = `%${q}%`;
+  const parts = [
+    "g.full_name LIKE ?", "g.email LIKE ?", "r.reference LIKE ?", "p.receipt_number LIKE ?", "p.provider_reference LIKE ?",
+    "p.sender_name LIKE ?", "p.slip_last4 LIKE ?", "s.full_name LIKE ?",
+  ];
+  const params: unknown[] = parts.map(() => like);
+  const digits = q.replace(/\D/g, "");
+  if (digits.length >= 4) {
+    parts.push("replace(replace(coalesce(g.phone, ''), ' ', ''), '-', '') LIKE ?");
+    params.push(`%${digits.replace(/^0/, "")}%`);
+  }
+  if (/^[\d,]+$/.test(q) && digits.length >= 3 && digits.length <= 9) {
+    parts.push("p.amount_kobo = ?");
+    params.push(Number(digits) * 100);
+  }
+  return { where: `(${parts.join(" OR ")})`, params };
 }
 
 export type ListedPayment = {
@@ -40,13 +64,16 @@ const SELECT = `SELECT p.id, p.amount_kobo, p.kind, p.method, p.provider, coales
 export async function listPaymentsFor(
   db: Db,
   actor: Actor,
-  opts: { view?: string; page?: number; size?: number; today?: string },
+  opts: { view?: string; page?: number; size?: number; today?: string; q?: string },
 ): Promise<{ view: PaymentView; rows: ListedPayment[] }> {
   requireRole(actor, PAYMENT_READERS);
   const view = effectivePaymentView(actor.role, opts.view);
   const size = opts.size ?? 50;
   const page = Math.max(1, opts.page ?? 1);
-  const scope = paymentScopeSql(view, actor.id, opts.today ?? hotelToday());
+  const q = cleanSearch(opts.q);
+  // A search looks through every payment, whoever took it and whenever (the desk finds a guest's old receipt this
+  // way; the same payments are already on each booking, which the desk can open).
+  const scope = q.length >= 2 ? paymentSearchSql(q) : paymentScopeSql(view, actor.id, opts.today ?? hotelToday());
   const rows = await all<ListedPayment>(
     db,
     // Money received only (payments and corrections). Online attempts that didn't complete stay on the booking.

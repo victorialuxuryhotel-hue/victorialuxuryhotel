@@ -6,6 +6,8 @@ import { FrontDeskPayments } from "@/components/management/front-desk-payments";
 import { PageHeader } from "@/components/management/page-header";
 import Link from "next/link";
 import { PAGE_SIZE, Pager, pageFrom } from "@/components/management/pager";
+import { ListToolbar } from "@/components/management/toolbar";
+import { plural } from "@/lib/format";
 import { buttonStyles } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/feedback";
 import { allowedPaymentViews } from "@/lib/auth/permissions";
@@ -26,10 +28,27 @@ async function Content({ searchParams }: { searchParams: SP }) {
 
   const summary = can(staff.role, "payments.record") ? frontDeskPayments() : Promise.resolve(null);
   const confirmHref = canAny(staff.role, ["payments.approve", "reports.view"]) ? "/app/payments/confirm" : undefined;
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  const searchBox = <ListToolbar action="/app/payments" placeholder="Search: name, phone, receipt, reference, amount" defaultQuery={q} className="mb-3.5" />;
+
+  if (q.length >= 2) {
+    const [{ rows }, totals] = await Promise.all([listPayments({ q, size: 200 }), summary]);
+    return (
+      <>
+        {searchBox}
+        <p className="mb-3 text-sm text-ink-600">
+          {rows.length > 200 ? "More than 200 payments" : plural(rows.length, "payment")} for “{q}”, newest first. <Link href="/app/payments" className="font-medium text-navy-800 hover:underline">Clear search</Link>
+        </p>
+        <FrontDeskPayments view="all" search={q} rows={rows.slice(0, 200)} summary={totals} staffId={staff.id} basePath="/app/payments" reservationHref={reservationHref} confirmHref={confirmHref} />
+      </>
+    );
+  }
 
   if (!allowedPaymentViews(staff.role).includes("all")) {
     const [{ view, rows }, totals] = await Promise.all([listPayments({ view: requested, size: 200 }), summary]);
     return (
+      <>
+      {searchBox}
       <FrontDeskPayments
         view={view === "mine" ? "mine" : "today"}
         rows={rows.slice(0, 200)}
@@ -39,11 +58,14 @@ async function Content({ searchParams }: { searchParams: SP }) {
         reservationHref={reservationHref}
         confirmHref={confirmHref}
       />
+      </>
     );
   }
 
   const [{ rows: fetched }, totals] = await Promise.all([listPayments({ page, size: PAGE_SIZE }), summary]);
   return (
+    <>
+    {searchBox}
     <FrontDeskPayments
       view="all"
       rows={fetched.slice(0, PAGE_SIZE)}
@@ -54,6 +76,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
       confirmHref={confirmHref}
       pager={<Pager basePath="/app/payments" params={{}} page={page} hasMore={fetched.length > PAGE_SIZE} />}
     />
+    </>
   );
 }
 

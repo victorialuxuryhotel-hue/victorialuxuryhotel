@@ -187,7 +187,7 @@ export function ReservationDetailView({
         </div>
       ) : null}
 
-      {canManage && r.pendingChange ? <PendingChangeCard reservationId={r.id} change={r.pendingChange} owedKobo={balance} canApprove={Boolean(canApprove)} /> : null}
+      {canManage && r.pendingChange ? <PendingChangeCard reservationId={r.id} change={r.pendingChange} owedKobo={balance} /> : null}
 
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:gap-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-3.5">

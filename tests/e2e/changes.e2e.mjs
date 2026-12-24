@@ -44,7 +44,10 @@ await p.$eval("#cd-out", (e, v) => {
   e.dispatchEvent(new Event("input", { bubbles: true }));
 }, plus(3));
 await clickText(p, "button", "Update dates");
-await waitForText(p, /cost .* more\. Take the payment/);
+await waitForText(p, /These dates cost ₦[\d,]+ more\./);
+// The next step is right under the dates, not only in the card at the top of the page (staff saw a figure and no button).
+const inline = await p.$eval("#change-stay", (e) => e.innerText);
+check("the extension shows Take payment and Apply now right where the dates were changed", /Take payment · ₦/.test(inline) && /Apply now, guest pays before check-out/.test(inline), inline.slice(-300));
 check("an extra night for a paid guest waits for payment", (await val("SELECT check_out FROM reservations WHERE id = ?", res)) === plus(2));
 
 await go(p, `/app/reservations/${res}`);

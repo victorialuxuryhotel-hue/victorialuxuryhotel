@@ -46,7 +46,7 @@ const tokens: Record<string, [ErrorCode, string]> = {
   station_fixed: ["CONFLICT", "A station can't be changed once set up. Remove it and set up the computer again."],
   session_ended: ["CONFLICT", "That sign-in has already ended. Tap your name to start again."],
   card_photos_full: ["CONFLICT", "This place holds up to 4 photos. Remove one first."],
-  change_needs_approval: ["FORBIDDEN", "Only the General Manager or the Owner can apply a change before it's paid, and they must give a reason."],
+  change_needs_approval: ["FORBIDDEN", "Your role can't apply a change before it's paid, or the reason is missing. Give a reason (it's saved in Activity)."],
 };
 
 export function dbErrorToken(err: unknown): string | null {

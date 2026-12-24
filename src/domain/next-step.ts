@@ -35,7 +35,8 @@ export function nextStep(r: NextStepInput, today: string): NextStep {
       if (owedKobo > 0) return { kind: "take_payment", owedKobo };
       if (!r.roomNumber) return { kind: "assign_room" };
       if (r.checkIn > today) return { kind: "wait_for_arrival", checkIn: r.checkIn };
-      if (r.checkOut <= today) return { kind: "stay_ended" };
+      // Check-out day: still check in (then out) a guest the desk forgot to check in.
+      if (r.checkOut < today) return { kind: "stay_ended" };
       return { kind: "check_in" };
     case "checked_in":
       return owedKobo > 0 ? { kind: "take_payment", owedKobo } : { kind: "check_out" };
