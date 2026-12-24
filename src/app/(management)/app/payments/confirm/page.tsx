@@ -158,7 +158,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
 export default function PaymentsToConfirmPage(props: PageProps<"/app/payments/confirm">) {
   return (
     <>
-      <PageHeader title="Payments to confirm" description="Transfers and POS payments to check against the bank" />
+      <PageHeader back="/app/payments" title="Payments to confirm" description="Transfers and POS payments to check against the bank" />
       <Suspense
         fallback={
           <div className="space-y-3.5 px-4 py-5 lg:px-7">

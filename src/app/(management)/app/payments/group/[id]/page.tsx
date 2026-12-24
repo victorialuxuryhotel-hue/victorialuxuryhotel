@@ -66,7 +66,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 export default function GroupPaymentPage(props: { params: Promise<{ id: string }> }) {
   return (
     <>
-      <PageHeader title="One payment for all rooms" description="Rooms booked together for one guest" />
+      <PageHeader back="/app/reservations" title="One payment for all rooms" description="Rooms booked together for one guest" />
       <Suspense fallback={<LoadingState />}>
         <Content params={props.params} />
       </Suspense>

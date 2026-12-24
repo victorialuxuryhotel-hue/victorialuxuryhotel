@@ -43,7 +43,7 @@ async function Content() {
 export default function WebsitePhotosPage() {
   return (
     <>
-      <PageHeader title="Rates & room types" description="Photos used across the website" />
+      <PageHeader back="/app/rooms/categories" title="Rates & room types" description="Photos used across the website" />
       <RatesTabs current="photos" />
       <div className="px-4 py-6 lg:px-8">
         <Suspense fallback={<LoadingState />}><Content /></Suspense>

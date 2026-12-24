@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { BackButton } from "@/components/management/back-button";
 import { GuestProfile } from "@/components/management/guests";
 import { LoadingState } from "@/components/ui/feedback";
 import { requireStaff } from "@/server/auth";
@@ -19,7 +20,12 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!z.uuid().safeParse(id).success) notFound();
   const result = await getGuest(id);
   if (!result) notFound();
-  return <GuestProfile guest={result.guest} stays={result.stays} stayHref={(r) => `/app/reservations/${r.id}`} today={hotelToday()} />;
+  return (
+    <>
+      <div className="px-4 pt-4 lg:px-8"><BackButton fallback="/app/guests" /></div>
+      <GuestProfile guest={result.guest} stays={result.stays} stayHref={(r) => `/app/reservations/${r.id}`} today={hotelToday()} />
+    </>
+  );
 }
 
 export default function GuestPage(props: PageProps<"/app/guests/[id]">) {

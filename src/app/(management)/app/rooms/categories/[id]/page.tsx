@@ -23,7 +23,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!c) notFound();
   return (
     <>
-      <PageHeader title={`Edit ${c.name}`} description="Rate changes apply to new bookings only." />
+      <PageHeader back="/app/rooms/categories" title={`Edit ${c.name}`} description="Rate changes apply to new bookings only." />
       <CategoryForm category={c} />
       <div className="px-4 pb-8 lg:px-8">
         <Card>

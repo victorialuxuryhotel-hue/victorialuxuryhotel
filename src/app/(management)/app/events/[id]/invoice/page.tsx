@@ -109,7 +109,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 export default function HallInvoicePage(props: PageProps<"/app/events/[id]/invoice">) {
   return (
     <>
-      <div className="print:hidden"><PageHeader title="Hall invoice" actions={<PrintButton />} /></div>
+      <div className="print:hidden"><PageHeader back="/app/events" title="Hall invoice" actions={<PrintButton />} /></div>
       <div className="px-4 py-8 lg:px-8 print:p-0"><Suspense fallback={<LoadingState />}><Content params={props.params} /></Suspense></div>
     </>
   );
