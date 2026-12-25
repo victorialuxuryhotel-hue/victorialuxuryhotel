@@ -60,3 +60,6 @@ backups/
 
 # Screenshots and print PDFs made by scripts/screens.mjs and scripts/print-pdfs.mjs
 docs/screens/
+
+# Windows cmd.exe literal $HOME created by wrangler scripts
+/$HOME/
