@@ -17,12 +17,20 @@ const commands = {
   seed: () => load("db/seed.sql"),
   demo: () => load("db/demo.sql"),
   fresh: () => {
-    rmSync(join(state, "v3", "d1"), { recursive: true, force: true });
+        try {
+      rmSync(join(state, "v3", "d1"), { recursive: true, force: true });
+    } catch (error) {
+      console.error("Could not delete the local database. Stop pnpm dev first.", error.message);
+      process.exit(1);
+    }
     migrate();
     load("db/seed.sql");
     load("db/demo.sql");
   },
 };
 const command = commands[process.argv[2]];
-if (!command) throw new Error("Use: migrate, seed, demo or fresh");
+if (!command) {
+  console.error("Use: migrate, seed, demo or fresh");
+  process.exit(1);
+}
 command();
