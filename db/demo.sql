@@ -63,10 +63,10 @@ INSERT INTO reservations (id, reference, public_token, guest_id, category_id, ro
 VALUES ('00000000-0000-4000-8000-0000000e0005', 'VL-DEMO05', '00000000-0000-4000-8000-0000000f0005', '00000000-0000-4000-8000-0000000d0005', '00000000-0000-4000-8000-000000000004', NULL, date('now', '+1 hour', '-8 days'), date('now', '+1 hour', '+10 days'), 4,
   12000000, 216000000, 'pending_payment', 'whatsapp', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+20 hours'), '00000000-0000-4000-8000-0000000000a3', NULL,
   strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 days'));
-INSERT INTO payments (id, reservation_id, amount_kobo, provider, method, provider_reference, status, paid_at, verified_at, recorded_by, provider_channel)
+INSERT INTO payments (id, reservation_id, amount_kobo, provider, method, provider_reference, status, paid_at, verified_at, recorded_by, provider_channel,seen_in_bank_app)
 VALUES ('00000000-0000-4000-8000-0000000c0005', '00000000-0000-4000-8000-0000000e0005', 216000000, 'offline', 'bank_transfer',
   'GTB 0005 IBRAHIM MUSA', 'successful', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-9 days'),
-  strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), '00000000-0000-4000-8000-0000000000a3', NULL);
+  strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), '00000000-0000-4000-8000-0000000000a3', NULL, 1);
 UPDATE reservations SET status = 'confirmed' WHERE id = '00000000-0000-4000-8000-0000000e0005';
 UPDATE reservations SET room_id = (SELECT id FROM rooms WHERE room_number = '402') WHERE id = '00000000-0000-4000-8000-0000000e0005';
 UPDATE reservations SET status = 'checked_in' WHERE id = '00000000-0000-4000-8000-0000000e0005';
