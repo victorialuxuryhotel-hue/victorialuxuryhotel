@@ -6,8 +6,9 @@ import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
-import { Field, FormMessage, Input, MoneyInput, Select } from "@/components/ui/form";
+import { Field, FormMessage, Input, MoneyInput } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/choice";
+import { Dropdown } from "@/components/ui/dropdown";
 import { hotel } from "@/config/hotel";
 import { formatDate, formatNaira } from "@/lib/format";
 import { askForRefund, checkInGuest, checkOutGuest, checkOutInfo, loadRegistration } from "@/server/front-desk";
@@ -35,9 +36,7 @@ export function RegistrationFields({ card, onChange, errors = {}, savedLast4 }: 
     <div className="space-y-4">
       <div className="flex flex-wrap gap-4">
         <Field label="ID type" htmlFor="idType" error={e("idType")}>
-          <Select id="idType" value={card.idType} onChange={(x) => set("idType", x.target.value)} className="w-52">
-            {Object.entries(ID_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
+          <Dropdown id="idType" value={card.idType} onChange={(v) => set("idType", v)} className="w-56" options={Object.entries(ID_TYPES).map(([value, label]) => ({ value, label }))} />
         </Field>
         <Field label="ID number" htmlFor="idNumber" hint="Only the last 4 show after saving" error={e("idLast4")}>
           <Input
@@ -63,9 +62,7 @@ export function RegistrationFields({ card, onChange, errors = {}, savedLast4 }: 
         </Field>
         <datalist id="nationalities">{["Nigerian", "Ghanaian", "British", "American", "Beninese", "Togolese", "Cameroonian", "South African"].map((n) => <option key={n} value={n} />)}</datalist>
         <Field label="Purpose of stay" htmlFor="purpose" error={e("purpose")}>
-          <Select id="purpose" value={card.purpose} onChange={(x) => set("purpose", x.target.value)} className="w-40">
-            {Object.entries(PURPOSES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
+          <Dropdown id="purpose" value={card.purpose} onChange={(v) => set("purpose", v)} className="w-44" options={Object.entries(PURPOSES).map(([value, label]) => ({ value, label }))} />
         </Field>
       </div>
       <label className="flex items-center gap-3 text-sm font-medium text-ink-900">

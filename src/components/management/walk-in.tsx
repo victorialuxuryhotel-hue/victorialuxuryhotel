@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/choice";
-import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
+import { Dropdown } from "@/components/ui/dropdown";
+import { Field, FormMessage, Input, Textarea } from "@/components/ui/form";
 import { addDays } from "@/lib/hotel-date";
 import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -293,19 +294,13 @@ export function WalkIn({ types, tonight, holdMinutes, staffHoldHours, pay, initi
               <Input id="arrive" type="date" min={tonight} value={arrive} onChange={(e) => { setArrive(e.target.value); setRoomId(null); }} className="w-44" />
             </Field>
             <Field label="Nights" htmlFor="nights">
-              <Select id="nights" value={nights} onChange={(e) => { setNights(Number(e.target.value)); setRoomId(null); }} className="w-24">
-                {Array.from({ length: 14 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
+              <Dropdown id="nights" value={nights} onChange={(n) => { setNights(n); setRoomId(null); }} className="w-24" options={Array.from({ length: 30 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
             </Field>
             <Field label="Guests" htmlFor="guests" error={errors.guests?.[0]}>
-              <Select id="guests" value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-32">
-                {Array.from({ length: 6 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "adult" : "adults"}</option>)}
-              </Select>
+              <Dropdown id="guests" value={guests} onChange={setGuests} className="w-36" options={Array.from({ length: 6 }, (_, i) => ({ value: i + 1, label: `${i + 1} ${i === 0 ? "adult" : "adults"}` }))} />
             </Field>
             <Field label="Rooms" htmlFor="rooms" error={errors.rooms?.[0]} hint={roomCount > 1 ? "One booking per room." : undefined}>
-              <Select id="rooms" value={roomCount} onChange={(e) => { setRoomsWanted(Number(e.target.value)); setRoomId(null); }} className="w-24">
-                {Array.from({ length: mostRooms }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
+              <Dropdown id="rooms" value={roomCount} onChange={(n) => { setRoomsWanted(n); setRoomId(null); }} className="w-24" options={Array.from({ length: mostRooms }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -408,7 +403,7 @@ export function WalkIn({ types, tonight, holdMinutes, staffHoldHours, pay, initi
           {method === "pos_terminal" ? (
             <div className="flex flex-wrap gap-3">
               <Field label="Slip: last 4 digits" htmlFor="w-slip" error={errors.slipLast4?.[0]}><Input id="w-slip" value={slip} onChange={(e) => setSlip(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" className="w-28 tabular-nums" /></Field>
-              <Field label="Terminal" htmlFor="w-terminal"><Select id="w-terminal" value={terminal} onChange={(e) => setTerminal(e.target.value)} className="w-52">{pay.terminals.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>
+              <Field label="Terminal" htmlFor="w-terminal"><Dropdown id="w-terminal" value={terminal} onChange={setTerminal} className="w-56" options={pay.terminals.map((t) => ({ value: t, label: t }))} /></Field>
               <p className="text-xs text-ink-500">Only once the terminal prints APPROVED.</p>
             </div>
           ) : null}

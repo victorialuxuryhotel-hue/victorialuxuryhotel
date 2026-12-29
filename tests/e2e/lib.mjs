@@ -465,6 +465,16 @@ export async function setValue(p, selector, value) {
   }, value);
 }
 
+/** Chooses a line of one of the app's own dropdowns (ui/dropdown.tsx) by its value. */
+export async function pick(p, selector, value) {
+  await p.waitForSelector(selector, { visible: true });
+  if ((await p.$eval(selector, (b) => b.getAttribute("data-value"))) === String(value)) return;
+  await p.click(selector);
+  const list = await p.$eval(selector, (b) => b.getAttribute("aria-controls"));
+  await p.click(`[id="${list}"] [role=option][data-value="${value}"]`);
+  await p.waitForFunction((sel, v) => document.querySelector(sel)?.getAttribute("data-value") === v, {}, selector, String(value));
+}
+
 /**
  * New booking (the one screen for every desk booking): fills the guest and the stay and saves it to pay later, as a
  * phone booking, so it awaits payment with the staff hold (what "Create only" on the old form did). Returns its id.
@@ -478,7 +488,7 @@ export async function saveBooking(p, { name, phone = `+23480${String(Date.now())
   await fill(p, "#name", name);
   if (email) await fill(p, "#email", email);
   if (arrive) await setValue(p, "#arrive", arrive);
-  if (nights !== 1) await setValue(p, "#nights", String(nights));
+  if (nights !== 1) await pick(p, "#nights", String(nights));
   await choose(p, source, "Booked by");
   await until(() => p.evaluate((id) => {
     const b = id ? document.querySelector(`button[data-type="${id}"]`) : [...document.querySelectorAll("button[data-type]")].find((x) => !x.disabled);
