@@ -99,7 +99,7 @@ node scripts/smoke.mjs https://victorialuxuryhotel.com live
 ## 6. Backups
 
 - **Time Travel:** Cloudflare keeps point-in-time restore for D1 (30 days on the paid Workers plan, 7 on free).
-- **Weekly export (outside Cloudflare):** GitHub → Actions → *Backup*, Mondays 04:00 Lagos. Encrypted with
+- **Weekly export (outside Cloudflare):** GitHub → Actions → *Backup*, Mondays 04:17 Lagos. Encrypted with
   `BACKUP_PASSPHRASE` (AES-256), kept 90 days as a workflow artifact. **The hotel owner keeps a copy of the
   passphrase**: without it the backups can't be opened.
 - **Restore drill:** first Monday of each month, or *Run workflow* with *drill* ticked. Imports the backup
