@@ -1,4 +1,4 @@
-import { as, check, checkInWithCard, checkOutWithKey, choose, clickText, fill, finish, go, one, recordDeskPayment, run, session, setValue, text, until, val, waitForText } from "./lib.mjs";
+import { as, check, checkInWithCard, checkOutWithKey, choose, clickText, fill, finish, go, one, recordDeskPayment, run, session, text, until, val, waitForText, saveBooking } from "./lib.mjs";
 
 const plus = async (n) => val(`SELECT date('now', '+1 hour', '+${n} days')`);
 // Each available room has its own Select link to the details step (v3 booking steps).
@@ -44,11 +44,6 @@ let id;
   // New booking at the desk, a part payment, the rest by transfer, a room move, check-in with the registration card, check-out.
   const { ctx, p } = await as("front_desk");
   p.on("dialog", (d) => d.accept());
-  await go(p, "/app/reservations/new");
-  await setValue(p, "#nco", await plus(2));
-  await fill(p, "#gp", `+23480${String(Date.now()).slice(-8)}`);
-  await p.waitForSelector("#gn", { visible: true });
-  await fill(p, "#gn", "Walk In Guest");
   // A room type with at least two clean rooms free tonight (the shared local data has guests staying on), so the move has somewhere to go.
   const typeId = await val(
     `SELECT rm.category_id FROM rooms rm WHERE rm.is_active = 1 AND rm.service_status = 'in_service' AND rm.readiness = 'ready'
@@ -56,8 +51,7 @@ let id;
      GROUP BY rm.category_id HAVING count(*) >= 2 ORDER BY count(*) DESC LIMIT 1`,
     await plus(2),
   );
-  await p.click(`input[name=categoryId][value="${typeId}"]`);
-  await clickText(p, "button", "Create only");
+  await saveBooking(p, { name: "Walk In Guest", nights: 2, typeId });
   await waitPath(p, /^\/app\/reservations\/[0-9a-f-]{36}$/);
   id = p.url().split("?")[0].split("/").pop();
   await waitForText(p, /Awaiting payment/i);
@@ -70,7 +64,7 @@ let id;
   await go(p, `/app/payments/record?reservation=${id}`);
   await p.waitForSelector("#amount");
   check("the payment form starts with the whole balance", (await p.$eval("#amount", (e) => e.value)) === String(total / 100));
-  check("cash, transfer and POS are the methods", /Cash[\s\S]*Transfer[\s\S]*POS \/ card/.test(await p.$eval("[role=radiogroup]", (g) => g.innerText)));
+  check("cash, POS and transfer are the methods, in that order", /Cash[\s\S]*POS \/ card[\s\S]*Transfer/.test(await p.$eval("[role=radiogroup]", (g) => g.innerText)));
   const part = Math.floor(total / 200); // half, in naira
   const first = await recordDeskPayment(p, id, { amount: part });
   check("a part payment in cash gets a receipt", /^RCT-/.test(first ?? ""), p.url());
@@ -143,8 +137,9 @@ let id;
 {
   // Walk-in: guest, tonight's free room, the card, cash, checked in, in one go.
   const { ctx, p } = await as("front_desk");
-  await go(p, "/app/walk-in");
+  await go(p, "/app/walk-in"); // the old address: it lands on New booking
   await p.waitForSelector("#phone", { visible: true });
+  await p.evaluate(() => window.sessionStorage.removeItem("vl-walkin-draft"));
   const phone = `0803${String(Date.now()).slice(-7)}`;
   await fill(p, "#phone", phone);
   await fill(p, "#name", "Walkin Tonight Guest");

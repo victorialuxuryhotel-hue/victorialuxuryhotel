@@ -187,10 +187,10 @@ for (const id of pagingIds) {
     const type = await card.evaluate((el) => el.getAttribute("data-tonight"));
     check("each says how many are free", /\d+ free/.test(await card.evaluate((el) => el.textContent)));
     await go(p, await card.$eval("a", (a) => a.getAttribute("href")));
-    await p.waitForSelector("input[name=categoryId]");
-    const chosen = await until(() => p.evaluate(() => document.querySelector("input[name=categoryId]:checked")?.value ?? null), "type chosen");
+    await p.waitForSelector("button[data-type]");
+    const chosen = await until(() => p.evaluate(() => document.querySelector("button[data-type][aria-pressed=true]")?.getAttribute("data-type") ?? null), "type chosen");
     check("New booking comes with that room type chosen", chosen === type, `${chosen} vs ${type}`);
-    check("and tonight's date", (await p.$eval("input[name=checkIn]", (i) => i.value)) === (await val("SELECT date('now', '-5 hours')")));
+    check("and tonight's date", (await p.$eval("#arrive", (i) => i.value)) === (await val("SELECT date('now', '-5 hours')")));
   }
   // I4: where each booking came from, as a neutral badge, on Bookings.
   const SOURCES = /^(Website|Walk-in|Phone|WhatsApp|Staff)$/;
@@ -227,11 +227,11 @@ for (const id of pagingIds) {
   const q = new URL(href, "http://x").searchParams;
   const roomNumber = await val("SELECT room_number FROM rooms WHERE id = ?", q.get("room"));
   await go(p, href);
-  await p.waitForSelector("input[name=categoryId]");
+  await p.waitForSelector("button[data-type]");
   const form = await until(() => p.evaluate(() => ({
-    type: document.querySelector("input[name=categoryId]:checked")?.value ?? null,
-    checkIn: document.querySelector("input[name=checkIn]")?.value,
-    asked: document.querySelector("[data-asked-room]")?.getAttribute("data-asked-room") ?? null,
+    type: document.querySelector("button[data-type][aria-pressed=true]")?.getAttribute("data-type") ?? null,
+    checkIn: document.querySelector("#arrive")?.value,
+    asked: document.querySelector("[data-room][aria-pressed=true]")?.getAttribute("data-room") ?? null,
   })).then((f) => (f.type && f.asked ? f : null)).catch(() => null), "form prefilled"); // the form can re-render mid-poll
   check("an empty night opens New booking with the type, date and room", form.type === q.get("type") && form.checkIn === q.get("checkIn") && form.asked === roomNumber, JSON.stringify(form));
   await ctx.close();

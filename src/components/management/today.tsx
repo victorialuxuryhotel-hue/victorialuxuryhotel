@@ -166,7 +166,6 @@ export function TodayView({
                 <Input id="today-search" type="search" name="q" placeholder="Find a booking: name, phone, room" data-search="" aria-keyshortcuts="/" className="h-11 pl-9 pointer-fine:md:pr-9" />
                 <SlashHint />
               </Form>
-              <Link href="/app/walk-in" className={buttonStyles({ variant: "secondary" })}>Walk-in</Link>
               <Link href="/app/reservations/new" className={buttonStyles()}>New booking</Link>
             </div>
           </div>

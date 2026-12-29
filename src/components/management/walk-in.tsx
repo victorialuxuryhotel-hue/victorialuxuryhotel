@@ -6,12 +6,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/choice";
-import { Field, FormMessage, Input, Select } from "@/components/ui/form";
+import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import { addDays } from "@/lib/hotel-date";
 import { formatDate, formatNaira, plural } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { walkInGuest } from "@/server/front-desk";
-import { guestLastCard, lookupGuestsByName, lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
+import { createReservation, guestLastCard, lookupGuestsByName, lookupGuestsByPhone, releaseHold, stayAvailability } from "@/server/reservations";
 import { stayPrice } from "@/domain/pricing";
 import type { PhoneMatch, TypeAvailability, UnpaidHold } from "@/server/domain/staff-booking";
 import { cardToSend, emptyCard, RegistrationFields, type Card } from "./check-in-out";
@@ -30,9 +30,16 @@ function Section({ n, title, children, className }: { n: number; title: string; 
   );
 }
 
+type Source = "walk_in" | "phone" | "whatsapp";
+const MAX_ROOMS = 8;
+
 /**
- * Walk-in (design X1; FUNCTIONALITY.md section 4): one screen from guest to checked in. Pay and check in saves
- * everything in one go; "Save without paying" holds the room type for the walk-in payment window (default 30 minutes).
+ * New booking: the one screen for every booking the hotel takes itself (owner's decision, 29 Dec: the desk used a
+ * second, shorter form for walk-ins and then needed three more steps; this screen replaces both).
+ * - A walk-in arriving tonight, one room: guest, room, registration card and payment on this screen, checked in at
+ *   once (design X1; FUNCTIONALITY.md section 4). "Save without paying" holds the room for the walk-in window.
+ * - Anything else (a later date, a phone or WhatsApp booking, several rooms): the booking is saved and held, with
+ *   the room asked for kept, and paid now or later. Check-in happens on the day.
  */
 /**
  * What has been typed, kept in this tab until the walk-in is saved or discarded: if the screen is left by accident
@@ -77,7 +84,11 @@ const writeDraft = (d: Draft | null) => {
 };
 const clearDraft = () => writeDraft(null);
 
-export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: RoomType[]; tonight: string; holdMinutes: number; pay: PaySettings; initial: TypeAvailability[] }) {
+export function WalkIn({ types, tonight, holdMinutes, staffHoldHours, pay, initial, start: preset }: {
+  types: RoomType[]; tonight: string; holdMinutes: number; staffHoldHours: number; pay: PaySettings; initial: TypeAvailability[];
+  /** Opened from the calendar or Today with a type, date or room already chosen. */
+  start?: { typeId?: string; arrive?: string; roomId?: string };
+}) {
   const router = useRouter();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [phone, setPhone] = useState("");
@@ -87,8 +98,15 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   const [nights, setNights] = useState(1);
   const [guests, setGuests] = useState(1);
   const [avail, setAvail] = useState<TypeAvailability[]>(initial);
-  const [typeId, setTypeId] = useState<string | null>(null);
-  const [roomId, setRoomId] = useState<string | null>(null);
+  const [typeId, setTypeId] = useState<string | null>(preset?.typeId ?? null);
+  const [roomId, setRoomId] = useState<string | null>(preset?.roomId ?? null);
+  const [arrive, setArrive] = useState(preset?.arrive && preset.arrive >= tonight ? preset.arrive : tonight);
+  const [source, setSource] = useState<Source>("walk_in");
+  const [email, setEmail] = useState("");
+  const [requests, setRequests] = useState("");
+  const [roomsWanted, setRoomsWanted] = useState(1);
+  // One id per room when several are booked together, so a retry never makes extra bookings.
+  const [moreIds] = useState(() => Array.from({ length: MAX_ROOMS - 1 }, () => crypto.randomUUID()));
   const [card, setCard] = useState<Card>(emptyCard);
   const [method, setMethod] = useState<Method>("cash");
   const [ref, setRef] = useState("");
@@ -148,15 +166,16 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
     });
   };
 
-  // Rooms free for tonight for the chosen nights.
+  // Rooms free for the chosen nights.
   const [reloads, setReloads] = useState(0);
+  const validArrive = /^\d{4}-\d{2}-\d{2}$/.test(arrive) && arrive >= tonight ? arrive : tonight;
   useEffect(() => {
     let live = true;
-    void stayAvailability(tonight, addDays(tonight, nights)).then((a) => live && a && setAvail(a));
+    void stayAvailability(validArrive, addDays(validArrive, nights)).then((a) => live && a && setAvail(a));
     return () => {
       live = false;
     };
-  }, [nights, tonight, reloads]);
+  }, [nights, validArrive, reloads]);
 
   const type = types.find((t) => t.id === typeId) ?? null;
   const freeOf = (id: string) => avail.find((a) => a.categoryId === id);
@@ -165,7 +184,34 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
   // The same sum the server makes, so the amount taken is the amount the booking owes.
   const price = stayPrice({ nightlyRateKobo: type?.rateKobo ?? 0, nights, discountPct: promo?.percentOff ?? 0 });
   const total = price.roomKobo;
-  const due = price.totalKobo;
+  const isTonight = validArrive === tonight;
+  const mostRooms = Math.max(1, Math.min(MAX_ROOMS, typeId ? (freeOf(typeId)?.free ?? MAX_ROOMS) : MAX_ROOMS));
+  const roomCount = Math.min(roomsWanted, mostRooms);
+  // The guest is at the desk now and takes one room: pay and check in here. Anything else is saved and held.
+  const atDesk = isTonight && source === "walk_in" && roomCount === 1;
+  const due = price.totalKobo * (atDesk ? 1 : roomCount);
+  const when = isTonight ? "tonight" : `on ${formatDate(validArrive, { year: false })}`;
+
+  // A later date, a phone or WhatsApp booking, or several rooms: saved and held (the same step the old form used).
+  const saveBooking = (next: "payment" | "reservation") =>
+    start(async () => {
+      setMessage(null);
+      setDuplicate(null);
+      const fd = new FormData();
+      const fields: Record<string, string> = {
+        categoryId: typeId ?? "", checkIn: validArrive, checkOut: addDays(validArrive, nights), guests: String(guests), source,
+        fullName: guest?.name ?? name, phone, email: guest?.email ?? email, specialRequests: requests, guestId: guest?.id ?? "",
+        preferredRoomId: roomCount === 1 ? (roomId ?? "") : "", next, requestId, promoCode: promo?.code ?? "",
+        rooms: String(roomCount), moreRequestIds: moreIds.slice(0, roomCount - 1).join(","),
+      };
+      for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+      clearDraft();
+      const r = await createReservation(null, fd); // on success the server sends the browser on to the booking
+      if (r && !r.ok) {
+        setErrors(r.fieldErrors ?? {});
+        setMessage(r.message);
+      }
+    });
 
   const send = (paying: boolean, duplicateOk = false) =>
     start(async () => {
@@ -180,6 +226,8 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
         guests,
         categoryId: typeId ?? "",
         promoCode: promo?.code ?? null,
+        email: guest?.email ?? (email || null),
+        specialRequests: requests || null,
         roomId, // unpaid too: the chosen room is kept for when the payment is recorded
         payment: paying ? { method, reference: ref || null, senderName: sender || null, slipLast4: slip || null, terminal: terminal || null, confirmReceived: method === "bank_transfer" ? seen : true, duplicateOk } : null,
         card: paying || (card.idNumber.trim() && card.address.trim()) ? cardToSend(card) : null, // kept with an unpaid booking too
@@ -202,7 +250,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
       <div className="min-w-0 flex-1 space-y-4">
         {saved && !dirty && !restored ? (
           <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfd3f5] bg-[#eef4ff] px-4 py-3 text-sm text-navy-900">
-            <span>You have an unsaved walk-in{saved.guest?.name || saved.name ? <> for <span className="font-semibold">{saved.guest?.name || saved.name}</span></> : null}.</span>
+            <span>You have an unsaved booking{saved.guest?.name || saved.name ? <> for <span className="font-semibold">{saved.guest?.name || saved.name}</span></> : null}.</span>
             <span className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={clearDraft}>Discard</Button>
               <Button size="sm" onClick={() => restore(saved)}>Restore</Button>
@@ -229,12 +277,20 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
             </div>
           ) : null}
           {guest ? <p className="text-sm text-[#166534]">Returning guest: {guest.stays} past stay{guest.stays === 1 ? "" : "s"}. Details filled in.</p> : null}
+          <div className="flex flex-wrap items-end gap-4">
+            {guest ? null : (
+              <Field label="Email" optional htmlFor="email" hint="For the receipt and confirmation." error={errors.email?.[0]}>
+                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" maxLength={254} className="w-72" />
+              </Field>
+            )}
+            <Segmented label="Booked by" value={source} onChange={(v) => setSource(v)} options={[{ value: "walk_in", label: "Walk-in" }, { value: "phone", label: "Phone" }, { value: "whatsapp", label: "WhatsApp" }]} />
+          </div>
         </Section>
 
         <Section n={2} title="Stay">
           <div className="flex flex-wrap gap-4">
-            <Field label="Arrive" htmlFor="arrive">
-              <Input id="arrive" value={`Tonight · ${formatDate(tonight, { weekday: true })}`} readOnly className="w-56 bg-ivory-100" />
+            <Field label="Arrive" htmlFor="arrive" hint={isTonight ? "Tonight" : formatDate(validArrive, { weekday: true })} error={errors.checkIn?.[0]}>
+              <Input id="arrive" type="date" min={tonight} value={arrive} onChange={(e) => { setArrive(e.target.value); setRoomId(null); }} className="w-44" />
             </Field>
             <Field label="Nights" htmlFor="nights">
               <Select id="nights" value={nights} onChange={(e) => { setNights(Number(e.target.value)); setRoomId(null); }} className="w-24">
@@ -244,6 +300,11 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
             <Field label="Guests" htmlFor="guests" error={errors.guests?.[0]}>
               <Select id="guests" value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-32">
                 {Array.from({ length: 6 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "adult" : "adults"}</option>)}
+              </Select>
+            </Field>
+            <Field label="Rooms" htmlFor="rooms" error={errors.rooms?.[0]} hint={roomCount > 1 ? "One booking per room." : undefined}>
+              <Select id="rooms" value={roomCount} onChange={(e) => { setRoomsWanted(Number(e.target.value)); setRoomId(null); }} className="w-24">
+                {Array.from({ length: mostRooms }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
               </Select>
             </Field>
           </div>
@@ -257,6 +318,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
                 <button
                   key={t.id}
                   type="button"
+                  data-type={t.id}
                   disabled={full || tooMany}
                   aria-pressed={typeId === t.id}
                   onClick={() => { setTypeId(t.id); setRoomId(null); }}
@@ -265,7 +327,7 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
                   <span className="block font-semibold text-ink-900">{t.name}</span>
                   <span className="block text-sm tabular-nums text-ink-700">{formatNaira(t.rateKobo)}/night</span>
                   <span className={cn("mt-1 block text-xs", full ? "text-[#a61b1b]" : "text-ink-500")}>
-                    {full ? "Full tonight" : tooMany ? `Sleeps ${t.maxOccupancy}` : `${ready} ready tonight`}
+                    {full ? (isTonight ? "Full tonight" : "Full for these dates") : tooMany ? `Sleeps ${t.maxOccupancy}` : isTonight ? `${ready} ready tonight` : `${a.free} free`}
                   </span>
                 </button>
               );
@@ -277,49 +339,61 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
           })}
         </Section>
 
-        <Section n={3} title="Room">
-          {type ? (
+        <Section n={3} title={atDesk ? "Room" : "Room (optional)"}>
+          {roomCount > 1 ? (
+            <p className="text-sm text-ink-600">Each of the {roomCount} rooms gets its own booking. A room is given to each when it&apos;s paid, and can be changed on the booking.</p>
+          ) : type ? (
             rooms.length ? (
               <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 xl:grid-cols-6">
                 {rooms.map((r) => (
                   <button
                     key={r.id}
                     type="button"
-                    disabled={!r.ready}
+                    data-room={r.number}
+                    disabled={atDesk && !r.ready}
                     aria-pressed={roomId === r.id}
-                    onClick={() => setRoomId(r.id)}
+                    onClick={() => setRoomId(roomId === r.id && !atDesk ? null : r.id)}
                     className={cn("flex flex-col items-start gap-1 rounded-lg border p-2.5 disabled:opacity-55", roomId === r.id ? "border-2 border-navy-900 bg-[#e8eefb]" : "border-hairline bg-white")}
                   >
                     <span className="text-base font-bold text-ink-900">{r.number}</span>
-                    <Badge tone={r.ready ? "success" : "warning"}>{r.ready ? "Ready" : "To clean"}</Badge>
+                    {isTonight ? <Badge tone={r.ready ? "success" : "warning"}>{r.ready ? "Ready" : "To clean"}</Badge> : <Badge tone="success">Free</Badge>}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-ink-600">No {type.name} room is free tonight.</p>
+              <p className="text-sm text-ink-600">No {type.name} room is free {when}.</p>
             )
           ) : (
             <p className="text-sm text-ink-500">Choose a room type first.</p>
           )}
           {errors.roomId ? <p className="text-sm text-danger-700">{errors.roomId[0]}</p> : null}
+          {!atDesk && roomCount === 1 && type && rooms.length ? <p className="text-xs text-ink-500">{room ? `Room ${room.number} is kept for this booking and given to it when it's paid.` : "Pick the room the guest wants, or leave it: one is given when the booking is paid."}</p> : null}
         </Section>
 
-        <section className="rounded-xl border border-hairline bg-white">
-          <h2 className="border-b border-hairline px-4 py-3 text-base font-bold text-ink-900">Registration card</h2>
-          <div className="px-4 py-4"><RegistrationFields card={card} onChange={setCard} errors={errors} /></div>
+        {atDesk ? (
+          <section className="rounded-xl border border-hairline bg-white">
+            <h2 className="border-b border-hairline px-4 py-3 text-base font-bold text-ink-900">Registration card</h2>
+            <div className="px-4 py-4"><RegistrationFields card={card} onChange={setCard} errors={errors} /></div>
+          </section>
+        ) : null}
+        <section className="rounded-xl border border-hairline bg-white px-4 py-4">
+          <Field label="Special requests" optional htmlFor="requests"><Textarea id="requests" value={requests} onChange={(e) => setRequests(e.target.value)} rows={2} maxLength={1000} /></Field>
         </section>
       </div>
 
       <aside className="w-full shrink-0 space-y-3.5 lg:sticky lg:top-4 lg:w-[380px]">
-        <Section n={4} title="Pay and check in">
+        <Section n={4} title={atDesk ? "Pay and check in" : "Save the booking"}>
           <PromoBox promo={promo} onChange={setPromo} serverError={errors.promoCode?.[0]} />
           <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
-            <dt className="text-ink-600">{type ? `${type.name} · ${nights} night${nights === 1 ? "" : "s"}` : "Room type"}</dt><dd className="text-right tabular-nums">{type ? formatNaira(total) : "-"}</dd>
-            {promo && type ? <><dt className="text-ink-600">Discount (promo {promo.code})</dt><dd className="text-right tabular-nums">−{formatNaira(price.discountKobo)}</dd></> : null}
-            <dt className="text-ink-600">Room</dt><dd className="text-right">{room?.number ?? "-"}</dd>
+            <dt className="text-ink-600">{type ? `${roomCount > 1 && !atDesk ? `${roomCount} × ` : ""}${type.name} · ${nights} night${nights === 1 ? "" : "s"}` : "Room type"}</dt><dd className="text-right tabular-nums">{type ? formatNaira(total * (atDesk ? 1 : roomCount)) : "-"}</dd>
+            {promo && type ? <><dt className="text-ink-600">Discount (promo {promo.code})</dt><dd className="text-right tabular-nums">−{formatNaira(price.discountKobo * (atDesk ? 1 : roomCount))}</dd></> : null}
+            <dt className="text-ink-600">Arrives</dt><dd className="text-right">{isTonight ? "Tonight" : formatDate(validArrive, { year: false })}</dd>
+            {roomCount === 1 ? <><dt className="text-ink-600">Room</dt><dd className="text-right">{room?.number ?? (atDesk ? "-" : "Any")}</dd></> : null}
             <dt className="border-t border-hairline pt-2 font-semibold text-ink-900">Total</dt><dd className="border-t border-hairline pt-2 text-right text-xl font-bold tabular-nums">{formatNaira(due)}</dd>
           </dl>
-          <Segmented label="How the guest paid" value={method} onChange={setMethod} className="w-full" options={[{ value: "cash", label: "Cash" }, { value: "bank_transfer", label: "Transfer" }, { value: "pos_terminal", label: "POS" }]} />
+          {atDesk ? (
+            <>
+          <Segmented label="How the guest paid" value={method} onChange={setMethod} className="w-full" options={[{ value: "cash", label: "Cash" }, { value: "pos_terminal", label: "POS" }, { value: "bank_transfer", label: "Transfer" }]} />
           {method === "bank_transfer" ? (
             <div className="space-y-3">
               <Field label="Transfer reference" htmlFor="w-ref" error={errors.reference?.[0]}><Input id="w-ref" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={80} className="w-52" /></Field>
@@ -338,6 +412,8 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
               <p className="text-xs text-ink-500">Only once the terminal prints APPROVED.</p>
             </div>
           ) : null}
+            </>
+          ) : null}
           {duplicate ? (
             <div role="alert" className="space-y-2 rounded-lg border border-[#f3d28a] bg-[#fff4dc] p-3 text-sm text-[#8a4b06]">
               <p>{duplicate}</p>
@@ -346,18 +422,34 @@ export function WalkIn({ types, tonight, holdMinutes, pay, initial }: { types: R
           ) : message ? (
             <FormMessage>{message}</FormMessage>
           ) : null}
+          {atDesk ? (
           <div className="flex flex-col items-center gap-2">
             <Button size="lg" className="w-full" pending={pending} disabled={!payReady} onClick={() => send(true)}>
               {type ? `Take ${formatNaira(due)} and check in` : "Take payment and check in"}
             </Button>
             <Button variant="ghost" disabled={!type || pending} onClick={() => send(false)}>Save without paying (hold {holdMinutes < 60 ? `${holdMinutes} min` : plural(Math.round(holdMinutes / 60), "hour")})</Button>
           </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2">
+              {roomCount > 1 ? (
+                <Button size="lg" className="w-full" pending={pending} disabled={!type} onClick={() => saveBooking("reservation")}>Book {roomCount} rooms</Button>
+              ) : (
+                <>
+                  <Button size="lg" className="w-full" pending={pending} disabled={!type} onClick={() => saveBooking("payment")}>Save and take payment</Button>
+                  <Button variant="ghost" disabled={!type || pending} onClick={() => saveBooking("reservation")}>Save, pay later (held {plural(staffHoldHours, "hour")})</Button>
+                </>
+              )}
+              <p className="text-center text-xs text-ink-500">
+                {roomCount > 1 ? "Then take one payment for all the rooms, or pay each on its own." : isTonight ? "The guest is checked in from the booking once it's paid." : `Check-in opens ${when}.`}
+              </p>
+            </div>
+          )}
         </Section>
         {/* Kept well away from Save without paying, and it asks first: a mis-tap used to throw the whole walk-in away. */}
         <div className="mt-6 text-center">
           {confirmDiscard ? (
             <div role="alert" className="space-y-2 rounded-xl border border-hairline bg-white p-3 text-sm text-ink-800">
-              <p>Discard this walk-in? What you&apos;ve typed will be lost.</p>
+              <p>Discard this booking? What you&apos;ve typed will be lost.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="secondary" className="w-full" onClick={() => setConfirmDiscard(false)}>Keep it</Button>
                 <Button variant="danger" className="w-full" onClick={() => { clearDraft(); router.push("/app/today"); }}>Discard</Button>

@@ -112,6 +112,9 @@ export type WalkInInput = {
   categoryId: string;
   /** A promo code the guest gave: a percentage off the room, as on the website. */
   promoCode?: string | null;
+  /** Optional: where the receipt and confirmation are emailed. */
+  email?: string | null;
+  specialRequests?: string | null;
   /** Pay and check in: the room and the payment. Omitted for "Save without paying". */
   roomId?: string | null;
   payment?: { method: Method; reference?: string | null; senderName?: string | null; slipLast4?: string | null; terminal?: string | null; confirmReceived: boolean; duplicateOk?: boolean } | null;
@@ -157,13 +160,22 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
   const promoNote = promo ? ` with promo ${code} (${promo.percent_off}% off)` : "";
   const promoMeta = promo ? { promo_code: code, discount_kobo: price.discountKobo } : {};
 
+  const email = v.email?.trim().toLowerCase() || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError("VALIDATION", "Enter a valid email, or leave it empty.", { fieldErrors: { email: ["Not a valid email"] } });
+  const requests = v.specialRequests?.trim().slice(0, 1000) || null;
   const id = v.requestId;
   const reference = generateReference();
   const stmts: Stmt[] = [];
   let guestId = v.guestId ?? null;
   if (!guestId) {
-    guestId = uuid();
-    stmts.push(db.prepare("INSERT INTO guests (id, full_name, phone) VALUES (?, ?, ?)").bind(guestId, fullName, phone));
+    // An email already on file is that guest (emails are unique): the booking goes to their record, not a second one.
+    const known = email ? await first<{ id: string }>(db, "SELECT id FROM guests WHERE email = ?", email) : null;
+    if (known) {
+      guestId = known.id;
+    } else {
+      guestId = uuid();
+      stmts.push(db.prepare("INSERT INTO guests (id, full_name, phone, email) VALUES (?, ?, ?, ?)").bind(guestId, fullName, phone, email));
+    }
   }
 
   if (!v.payment) {
@@ -175,11 +187,11 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
       db
         .prepare(
           `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
-             discount_pct, discount_kobo, promo_code, preferred_room_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?, ?)`,
+             discount_pct, discount_kobo, promo_code, preferred_room_id, special_requests)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + minutes * 60_000).toISOString(), actor.id,
-          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null, wanted?.id ?? null),
+          promo?.percent_off ?? 0, price.discountKobo, promo ? code : null, wanted?.id ?? null, requests),
       activity(db, "reservation.created", "reservation", id, `Walk-in ${reference} saved without payment: ${cat.name}, ${v.nights} night${v.nights === 1 ? "" : "s"}, held ${minutes} minutes${promoNote}`, { source: "walk_in", total_kobo: total, ...promoMeta }),
     );
     // A registration card filled in before payment is kept with the booking, so check-in doesn't ask for it again.
@@ -217,11 +229,11 @@ export async function walkIn(db: Db, actor: Actor, v: WalkInInput): Promise<{ id
     db
       .prepare(
         `INSERT INTO reservations (id, reference, public_token, guest_id, category_id, check_in, check_out, guest_count, nightly_rate_kobo, total_amount_kobo, status, source, hold_expires_at, created_by,
-           discount_pct, discount_kobo, promo_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?)`,
+           discount_pct, discount_kobo, promo_code, special_requests)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'walk_in', ?, ?, ?, ?, ?, ?)`,
       )
       .bind(id, reference, uuid(), guestId, cat.id, checkIn, checkOut, v.guests, cat.nightly_rate_kobo, total, new Date(Date.now() + 3_600_000).toISOString(), actor.id,
-        promo?.percent_off ?? 0, price.discountKobo, promo ? code : null),
+        promo?.percent_off ?? 0, price.discountKobo, promo ? code : null, requests),
     db
       .prepare(
         `INSERT INTO payments (id, reservation_id, amount_kobo, provider, method, provider_reference, sender_name, slip_last4, terminal, seen_in_bank_app, status, paid_at, verified_at, recorded_by)

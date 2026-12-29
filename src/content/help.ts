@@ -30,13 +30,14 @@ export const screenHelp: Record<string, ScreenHelp> = {
     steps: ["Type the reference (VL-…), the guest's name or phone number in the search box.", "Use the tabs for upcoming, in house, awaiting payment or needs attention.", "Click a guest to see the booking without leaving the list."],
   },
   "/app/reservations/new": {
-    purpose: "A booking taken at the desk, on the phone or on WhatsApp.",
+    purpose: "Every booking the hotel takes itself: a walk-in, or one made by phone or WhatsApp, for tonight or a later date.",
     task: "Take a walk-in",
     steps: [
-      "Type the guest's phone number first: a returning guest comes up to choose.",
-      "Check the dates (tonight is filled in) and pick a room type that has rooms free.",
-      "Choose how it was booked: walk-in, phone or WhatsApp.",
-      "Save, then take payment. The room is given when it's paid.",
+      "Type the guest's phone number or name first: a returning guest comes up to choose.",
+      "Pick the room type, then the room. Tonight is filled in; change the date for a later stay.",
+      "Fill in the registration card.",
+      "Choose cash, POS or transfer, then Take payment and check in.",
+      "Not paying yet, a phone booking, or several rooms: Save, and take the payment from the booking.",
     ],
   },
   "/app/reservations/[id]": {
@@ -214,7 +215,7 @@ export function helpFor(pathname: string, role?: StaffRole): HelpText | null {
 export type FirstDayItem = { key: string; label: string; how: string; href: string };
 
 const desk: FirstDayItem[] = [
-  { key: "walk_in", label: "Take a walk-in", how: "New booking, type the phone number, pick a room type.", href: "/app/reservations/new" },
+  { key: "walk_in", label: "Take a walk-in", how: "New booking: phone number, room, registration card, payment. One screen.", href: "/app/reservations/new" },
   { key: "payment", label: "Take a payment", how: "From the booking, Take payment, then cash, transfer or POS.", href: "/app/today" },
   { key: "check_in", label: "Check a guest in", how: "On Today, once they've paid and the room is ready.", href: "/app/today" },
   { key: "check_out", label: "Check a guest out", how: "On Today, after taking anything owed.", href: "/app/today" },

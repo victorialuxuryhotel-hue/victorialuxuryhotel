@@ -1,4 +1,4 @@
-import { as, BASE, check, choose, clickText, fill, finish, go, recordDeskPayment, run, session, setValue, text, until, val, waitForText } from "./lib.mjs";
+import { as, BASE, check, choose, clickText, fill, finish, go, recordDeskPayment, run, session, text, until, val, waitForText, saveBooking } from "./lib.mjs";
 
 const MOCK = "http://127.0.0.1:4010";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -144,19 +144,9 @@ async function payAt(p, button) {
 
 /** A booking made at the desk ("Create only"), awaiting payment. Returns its id. */
 async function deskBooking(p, name, email) {
-  const [ci, co] = [await hotelDay(dayOffset), await hotelDay(dayOffset + 2)];
+  const ci = await hotelDay(dayOffset);
   dayOffset += 3;
-  await go(p, "/app/reservations/new");
-  await setValue(p, "#nci", ci);
-  await setValue(p, "#nco", co);
-  await fill(p, "#gp", `+23480${String(Date.now()).slice(-8)}`);
-  await p.waitForSelector("#gn", { visible: true });
-  await fill(p, "#gn", name);
-  if (email) await fill(p, "#ge", email);
-  await p.click("input[name=categoryId]");
-  await clickText(p, "button", "Create only");
-  await p.waitForFunction(() => /^\/app\/reservations\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 30000 });
-  return new URL(p.url()).pathname.split("/").pop();
+  return saveBooking(p, { name, email, arrive: ci, nights: 2 });
 }
 
 {

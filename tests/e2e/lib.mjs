@@ -466,6 +466,32 @@ export async function setValue(p, selector, value) {
 }
 
 /**
+ * New booking (the one screen for every desk booking): fills the guest and the stay and saves it to pay later, as a
+ * phone booking, so it awaits payment with the staff hold (what "Create only" on the old form did). Returns its id.
+ * `typeId` picks a room type; without it the first with rooms free is taken.
+ */
+export async function saveBooking(p, { name, phone = `+23480${String(Date.now()).slice(-8)}`, email, arrive, nights = 1, typeId, source = "Phone" } = {}) {
+  await go(p, "/app/reservations/new");
+  await p.waitForSelector("#phone", { visible: true });
+  await p.evaluate(() => window.sessionStorage.removeItem("vl-walkin-draft"));
+  await fill(p, "#phone", phone);
+  await fill(p, "#name", name);
+  if (email) await fill(p, "#email", email);
+  if (arrive) await setValue(p, "#arrive", arrive);
+  if (nights !== 1) await setValue(p, "#nights", String(nights));
+  await choose(p, source, "Booked by");
+  await until(() => p.evaluate((id) => {
+    const b = id ? document.querySelector(`button[data-type="${id}"]`) : [...document.querySelectorAll("button[data-type]")].find((x) => !x.disabled);
+    if (!b || b.disabled) return false;
+    if (b.getAttribute("aria-pressed") !== "true") b.click();
+    return true;
+  }, typeId ?? null), "a room type with rooms free", 20000);
+  await clickText(p, "button", "Save, pay later");
+  await p.waitForFunction(() => /^\/app\/reservations\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 40000 });
+  return new URL(p.url()).pathname.split("/").pop();
+}
+
+/**
  * Take payment at the desk (/app/payments/record): Cash, Transfer (reference or sender, and the bank-app tick) or
  * POS (4 slip digits and a terminal). Returns the receipt number shown after the redirect to the booking, or null.
  */

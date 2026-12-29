@@ -17,7 +17,7 @@ export type ListedRow = PaymentRow & { at: string; recordedById?: string; kind: 
 type LinkedRow = ListedRow & { href: string; receiptHref?: string };
 
 type Method = "cash" | "transfer" | "pos" | "online";
-const METHODS: Array<[Method, string]> = [["cash", "Cash"], ["transfer", "Transfer"], ["pos", "POS"], ["online", "Online"]];
+const METHODS: Array<[Method, string]> = [["cash", "Cash"], ["pos", "POS"], ["transfer", "Transfer"], ["online", "Online"]];
 const methodOf = (p: ListedRow): Method | "other" =>
   p.provider === "paystack" ? "online" : p.method === "cash" ? "cash" : p.method === "bank_transfer" ? "transfer" : p.method === "pos_terminal" ? "pos" : "other";
 

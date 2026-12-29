@@ -107,8 +107,8 @@ export function OfflinePaymentForm({
         onChange={pick}
         options={[
           { value: "cash", label: "Cash" },
-          { value: "bank_transfer", label: "Transfer" },
           { value: "pos_terminal", label: "POS / card" },
+          { value: "bank_transfer", label: "Transfer" },
         ]}
       />
 

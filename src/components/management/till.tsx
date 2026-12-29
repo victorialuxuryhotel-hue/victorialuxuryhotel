@@ -25,7 +25,8 @@ import { PosReceipt, type PosReceiptData } from "./pos-receipt";
 
 const OUTLETS: Record<Outlet, string> = { restaurant: "Restaurant", bar: "Bar" };
 const CATEGORIES: Record<MenuCategory, string> = { meals: "Meals", snacks: "Snacks", soft_drinks: "Soft drinks", alcoholic_drinks: "Alcoholic drinks", other: "Other" };
-const METHODS: Record<PayMethod, string> = { cash: "Cash", bank_transfer: "Transfer", pos_terminal: "POS / card" };
+// Shown in this order everywhere money is taken: cash, POS, then transfer.
+const METHODS: Record<PayMethod, string> = { cash: "Cash", pos_terminal: "POS / card", bank_transfer: "Transfer" };
 const chip = (on: boolean) =>
   cn("inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border px-4 text-sm whitespace-nowrap", on ? "border-navy-800 bg-navy-800 text-white" : "border-hairline bg-ivory-50 text-ink-900 hover:bg-ink-900/7");
 const toKobo = (naira: string) => Math.round(Number(naira.replace(/[^\d.]/g, "")) * 100);

@@ -1,6 +1,6 @@
 // Approvals (X10): the desk asks for a refund at check-out, the GM approves it. Company bills (P3): one bill for
 // two bookings, paid at the desk, each booking gets its own receipt.
-import { as, check, clickText, fill, finish, go, one, run, setValue, text, until, val, waitForText } from "./lib.mjs";
+import { as, check, clickText, fill, finish, go, one, run, setValue, text, until, val, waitForText, saveBooking } from "./lib.mjs";
 
 const today = await val("SELECT date('now', '+1 hour')");
 const plus = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
@@ -96,16 +96,7 @@ const stamp = Date.now().toString(36).toUpperCase().slice(-6);
   const ids = [];
   const offset = 300 + Math.floor(Math.random() * 90);
   for (const [i, name] of ["Bill Guest One", "Bill Guest Two"].entries()) {
-    await go(p, "/app/reservations/new");
-    await setValue(p, "#nci", plus(offset + i));
-    await setValue(p, "#nco", plus(offset + i + 1));
-    await fill(p, "#gp", `+23480${String(Date.now() + i).slice(-8)}`);
-    await p.waitForSelector("#gn", { visible: true });
-    await fill(p, "#gn", `${name} ${stamp}`);
-    await p.click("input[name=categoryId]");
-    await clickText(p, "button", "Create only");
-    await p.waitForFunction(() => /^\/app\/reservations\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 30000 });
-    ids.push(new URL(p.url()).pathname.split("/").pop());
+    ids.push(await saveBooking(p, { name: `${name} ${stamp}`, phone: `+23480${String(Date.now() + i).slice(-8)}`, arrive: plus(offset + i) }));
   }
   const refs = await Promise.all(ids.map((id) => val("SELECT reference FROM reservations WHERE id = ?", id)));
   const total = await val(`SELECT sum(total_amount_kobo) FROM reservations WHERE id IN (?, ?)`, ...ids);

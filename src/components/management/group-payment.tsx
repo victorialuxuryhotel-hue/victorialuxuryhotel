@@ -20,7 +20,7 @@ type Room = { id: string; reference: string; label: string; owedKobo: number };
 export function GroupPaymentForm({ groupId, rooms, totalKobo, pay, backHref }: { groupId: string; rooms: Room[]; totalKobo: number; pay: PaySettings; backHref: string }) {
   // One id per room, made when the form opens: a double tap or a retry returns the same payments.
   const [paymentIds] = useState(() => rooms.map(() => crypto.randomUUID()));
-  const [method, setMethod] = useState<Method>("bank_transfer");
+  const [method, setMethod] = useState<Method>("cash");
   const [ref, setRef] = useState("");
   const [sender, setSender] = useState("");
   const [slip, setSlip] = useState("");
@@ -78,7 +78,7 @@ export function GroupPaymentForm({ groupId, rooms, totalKobo, pay, backHref }: {
       </ul>
 
       <div className="space-y-4 rounded-xl border border-hairline bg-white p-4">
-        <Segmented label="How the guest paid" value={method} onChange={(m) => { setMethod(m); setSeen(false); }} className="w-full sm:w-96" options={[{ value: "bank_transfer", label: "Transfer" }, { value: "cash", label: "Cash" }, { value: "pos_terminal", label: "POS" }]} />
+        <Segmented label="How the guest paid" value={method} onChange={(m) => { setMethod(m); setSeen(false); }} className="w-full sm:w-96" options={[{ value: "cash", label: "Cash" }, { value: "pos_terminal", label: "POS" }, { value: "bank_transfer", label: "Transfer" }]} />
         {method === "bank_transfer" ? (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-3">
