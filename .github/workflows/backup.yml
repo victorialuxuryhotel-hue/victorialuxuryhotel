@@ -1,4 +1,4 @@
-# Backups outside Cloudflare. Every Monday 04:00 Lagos: export the live database, encrypt it
+# Backups outside Cloudflare. Every Monday 04:17 Lagos: export the live database, encrypt it
 # (AES-256, passphrase in BACKUP_PASSPHRASE, kept by the hotel owner too), keep it as a GitHub
 # artifact for 90 days. On the first Monday of the month (or on demand) it also proves the backup
 # restores: imports it into a throwaway D1 database, compares row counts with live, deletes it.
@@ -14,7 +14,7 @@ name: Backup
 
 on:
   schedule:
-    - cron: "0 3 * * 1"
+    - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
       drill:
