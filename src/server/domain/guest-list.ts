@@ -9,8 +9,10 @@ export const GUEST_COLUMNS = `g.id, g.full_name, g.email, g.phone, g.notes,
   (SELECT count(*) FROM reservations r WHERE r.guest_id = g.id AND r.status IN ('checked_in', 'checked_out')) AS stays,
   (SELECT max(r.check_in) FROM reservations r WHERE r.guest_id = g.id AND r.status IN ('checked_in', 'checked_out')) AS last_stay,
   (SELECT coalesce(sum(CASE WHEN p.kind = 'payment' THEN p.amount_kobo ELSE -p.amount_kobo END), 0)
-     FROM payments p JOIN reservations r ON r.id = p.reservation_id
-     WHERE r.guest_id = g.id AND p.status = 'successful') AS total_paid`;
+     FROM payments p
+     -- This guest's bookings first, then each one's payments (payments_reservation_status_idx). Written as a join,
+     -- SQLite read every successful payment in the hotel for every guest on the page.
+     WHERE p.status = 'successful' AND p.reservation_id IN (SELECT r.id FROM reservations r WHERE r.guest_id = g.id)) AS total_paid`;
 
 export type GuestSort = "recent" | "name";
 export const GUEST_SORTS: Array<[GuestSort, string]> = [["recent", "Most recent first"], ["name", "Name A–Z"]];
