@@ -2,12 +2,12 @@
 
 import { AppError } from "@/lib/errors";
 import { formatNaira } from "@/lib/format";
-import { businessDate, businessDaySql, hotelToday, tonight } from "@/lib/hotel-date";
+import { addDays, businessDate, businessDaySql, hotelToday, tonight } from "@/lib/hotel-date";
 import { all, first, type Actor, type Db } from "../db";
-import { financeSummary } from "./finance";
+import { DEPARTMENT_LABELS, type DepartmentKey } from "./finance";
 import { toConfirmSummary } from "./payment-checks";
 import { waitingCount } from "./approvals";
-import { incomeReport } from "./reports";
+import { incomeRows, type Bucket } from "./reports";
 import { currentFindings, forRole } from "./self-check";
 
 export type OwnerSnapshot = {
@@ -50,9 +50,12 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
   const today = hotelToday();
   const night = tonight();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const [monthMoney, monthIncome, inHouse, arrivals, toCheck, refundsWaiting, tillCancelled, tillPaid, discounts, unbilled, corrections] = await Promise.all([
-    financeSummary(db, actor, "month", today),
-    incomeReport(db, actor, "month", today),
+  // One read of the money received covers both the month so far and the last 7 days (they overlap except in the
+  // first week of a month): this view used to run the income report twice and the month's totals a third time.
+  const weekStart = addDays(today, -6);
+  const since = weekStart < monthStart ? weekStart : monthStart;
+  const [money, inHouse, arrivals, toCheck, refundsWaiting, tillCancelled, tillPaid, discounts, unbilled, corrections] = await Promise.all([
+    incomeRows(db, actor, `${since}_${today}`, today),
     all<{ id: string; guest: string; room: string | null; type: string; checkOut: string }>(
       db,
       `SELECT r.id, g.full_name AS guest, rm.room_number AS room, c.name AS type, r.check_out AS checkOut
@@ -95,10 +98,21 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
       monthStart,
     ),
   ]);
-  const [rooms, sold, income, bar, overdue, findings, issues, approvals] = await Promise.all([
+  const monthRows = money.filter((r) => r.day >= monthStart);
+  const sumBy = <K extends string>(rows: typeof money, key: (r: (typeof money)[number]) => K) => {
+    const out = new Map<K, number>();
+    for (const r of rows) out.set(key(r), (out.get(key(r)) ?? 0) + r.kobo);
+    return out;
+  };
+  const byDepartment = sumBy(monthRows, (r) => r.department);
+  const byMethod = sumBy(monthRows, (r) => r.method);
+  const byStaff = sumBy(monthRows, (r) => r.staffId ?? r.takenBy);
+  const staffName = new Map(monthRows.map((r) => [r.staffId ?? r.takenBy, r.takenBy]));
+  const byDay = sumBy(money.filter((r) => r.day >= weekStart), (r) => r.day);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((d) => ({ day: d, kobo: byDay.get(d) ?? 0 }));
+  const [rooms, sold, bar, overdue, findings, issues, approvals] = await Promise.all([
     first<{ n: number }>(db, "SELECT count(*) AS n FROM rooms WHERE is_active = 1 AND service_status = 'in_service'"),
     first<{ n: number }>(db, "SELECT count(*) AS n FROM reservations WHERE status IN ('confirmed', 'checked_in') AND check_in <= ?1 AND check_out > ?1", night),
-    incomeReport(db, actor, "7d", today),
     first<{ kobo: number; n: number }>(
       db,
       `SELECT coalesce(sum(total_kobo), 0) AS kobo, count(*) AS n FROM pos_orders WHERE status = 'paid' AND ${businessDaySql("paid_at")} = ?`,
@@ -132,17 +146,17 @@ export async function ownerSnapshot(db: Db, actor: Actor): Promise<OwnerSnapshot
   return {
     today,
     occupancy: { sold: soldN, rooms: total, pct: total ? Math.round((soldN / total) * 100) : 0 },
-    takenTodayKobo: income.daily.find((d) => d.day === today)?.total ?? 0,
+    takenTodayKobo: byDay.get(today) ?? 0,
     bar: { kobo: bar?.kobo ?? 0, orders: bar?.n ?? 0 },
     overdue: { guests: overdue?.n ?? 0, owedKobo: Math.max(0, overdue?.owed ?? 0) },
     wrong,
-    week: income.daily.map((d) => ({ day: d.day, kobo: d.total })),
+    week,
     month: {
       label: new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(new Date(`${monthStart}T00:00:00Z`)),
-      departments: monthMoney.departments.map((d) => ({ label: d.label, kobo: d.incomeKobo })),
-      totalKobo: monthMoney.incomeTotal,
-      methods: METHOD_LABELS.map(([key, label]) => ({ label, kobo: monthIncome.byStaff.reduce((sum, t) => sum + t.byMethod[key], 0) })).filter((m) => m.kobo !== 0),
-      staff: monthIncome.byStaff.slice(0, 8).map((t) => ({ who: t.who, kobo: t.total })),
+      departments: (Object.keys(DEPARTMENT_LABELS) as DepartmentKey[]).map((key) => ({ label: DEPARTMENT_LABELS[key], kobo: byDepartment.get(key) ?? 0 })),
+      totalKobo: monthRows.reduce((n, r) => n + r.kobo, 0),
+      methods: METHOD_LABELS.map(([key, label]) => ({ label, kobo: byMethod.get(key as Bucket) ?? 0 })).filter((m) => m.kobo !== 0),
+      staff: [...byStaff].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([key, kobo]) => ({ who: staffName.get(key) ?? "Staff", kobo })),
     },
     inHouse: inHouse.map((g) => ({ ...g, overdue: g.checkOut < today })),
     arrivalsToday: arrivals?.n ?? 0,

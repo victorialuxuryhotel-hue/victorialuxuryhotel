@@ -51,3 +51,15 @@ export async function bookingTabCounts(db: Db, today: string): Promise<Record<Co
   );
   return Object.fromEntries(tabs.map((t) => [t, row?.[t] ?? 0])) as Record<CountedTab, number>;
 }
+
+/** The columns every list of bookings shows (Bookings, Today, a guest's stays), and what each has paid and still has waiting. */
+export const LIST_COLUMNS = `
+  r.id, r.reference, r.check_in, r.check_out, r.guest_count, (r.total_amount_kobo + r.extras_kobo + r.room_change_kobo - r.discount_kobo) AS total_amount_kobo, r.status, r.source, r.hold_expires_at, r.attention_reason,
+  g.full_name AS guest_name, g.phone AS guest_phone, c.name AS category_name, rm.room_number,
+  (SELECT coalesce(sum(CASE WHEN p.kind = 'payment' THEN p.amount_kobo ELSE -p.amount_kobo END), 0)
+     FROM payments p WHERE p.reservation_id = r.id AND p.status = 'successful') AS paid_kobo,
+  (SELECT coalesce(sum(x.amount_kobo), 0) FROM reservation_changes x WHERE x.reservation_id = r.id AND x.status = 'pending') AS pending_kobo`;
+export const LIST_FROM = `FROM reservations r
+  JOIN guests g ON g.id = r.guest_id
+  JOIN room_categories c ON c.id = r.category_id
+  LEFT JOIN rooms rm ON rm.id = r.room_id`;
