@@ -1,11 +1,12 @@
-// Room calendar data (interface brief I6): four queries for the whole window, none per room or per
-// day. Free counts use the shared definition (inventory.ts freeOnNightSql), so the header row agrees
-// with Today, the booking form and the website (tests/db/availability.test.ts).
+// Room calendar data (interface brief I6): a few queries for the whole window, none per room or per
+// day. Free counts use the shared definition (inventory.ts freeByNight, the many-nights form of
+// freeOnNightSql), so the header row agrees with Today, the booking form and the website
+// (tests/db/availability.test.ts).
 
 import type { CalRoom, CalStay, CalType } from "@/domain/calendar";
 import { addDays } from "@/lib/hotel-date";
 import { all, requireRole, type Actor, type Db } from "../db";
-import { freeOnNightSql, LIVE_SQL, stayEndSql } from "./inventory";
+import { freeByNight, LIVE_SQL, stayEndSql } from "./inventory";
 
 const CALENDAR_ROLES = ["owner", "general_manager", "hotel_manager", "front_desk"] as const;
 
@@ -29,20 +30,9 @@ export async function calendarData(db: Db, actor: Actor, from: string, days: num
       from,
       to,
     ),
-    all<{ category_id: string; d: string; free: number }>(
-      db,
-      `SELECT c.id AS category_id, cal.d, ${freeOnNightSql("c.id", "cal.d")} AS free
-       FROM room_categories c JOIN calendar cal ON cal.d >= ?1 AND cal.d < ?2
-       WHERE c.is_active = 1`,
-      from,
-      to,
-    ),
+    freeByNight(db, from, to),
   ]);
-  const freeMap = new Map<string, Map<string, number>>();
-  for (const f of free) {
-    if (!freeMap.has(f.category_id)) freeMap.set(f.category_id, new Map());
-    freeMap.get(f.category_id)!.set(f.d, f.free);
-  }
+  const freeMap = free.free;
   return {
     types,
     rooms: rooms.map((r): CalRoom => ({ id: r.id, number: r.number, categoryId: r.category_id, outOfOrder: r.service_status !== "in_service", note: r.maintenance_note })),

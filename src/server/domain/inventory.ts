@@ -76,18 +76,41 @@ export async function searchAvailability(db: Db, checkIn: string, checkOut: stri
   }));
 }
 
+/**
+ * Free rooms of every active type on every night from `from` up to (not including) `to`: the same count as
+ * freeOnNightSql (rooms in service less the stays that hold one that night), for many nights at once. The live
+ * stays in the period are read once and the nights counted here. Asked night by night in SQL, the database read
+ * those stays again for every night of every room type: thousands of rows for each visitor to a room page.
+ */
+export async function freeByNight(db: Db, from: string, to: string): Promise<{ types: { id: string; slug: string; rooms: number }[]; free: Map<string, Map<string, number>> }> {
+  const [types, stays] = await Promise.all([
+    all<{ id: string; slug: string; rooms: number }>(db, `SELECT c.id, c.slug, ${roomsInServiceSql("c.id")} AS rooms FROM room_categories c WHERE c.is_active = 1`),
+    all<{ category_id: string; check_in: string; stay_end: string }>(
+      db,
+      `SELECT coalesce(rm.category_id, r.category_id) AS category_id, r.check_in, ${stayEndSql("r")} AS stay_end
+       FROM reservations r LEFT JOIN rooms rm ON rm.id = r.room_id
+       WHERE ${LIVE_SQL} AND r.check_in < ?2 AND ${stayEndSql("r")} > ?1`,
+      from,
+      to,
+    ),
+  ]);
+  const free = new Map<string, Map<string, number>>(types.map((t) => [t.id, new Map()]));
+  for (let d = from; d < to; d = addDays(d, 1)) {
+    const taken = new Map<string, number>();
+    for (const s of stays) if (s.check_in <= d && s.stay_end > d) taken.set(s.category_id, (taken.get(s.category_id) ?? 0) + 1);
+    for (const t of types) free.get(t.id)!.set(d, t.rooms - (taken.get(t.id) ?? 0));
+  }
+  return { types, free };
+}
+
 export async function freeNights(db: Db, slugs: string[], from: string, to: string): Promise<Map<string, Map<string, boolean>>> {
   const out = new Map<string, Map<string, boolean>>(slugs.map((s) => [s, new Map()]));
   if (slugs.length === 0 || to <= from) return out;
-  const { results } = await db
-    .prepare(
-      `SELECT c.slug, cal.d, ${freeOnNightSql("c.id", "cal.d")} > 0 AS is_free
-       FROM room_categories c JOIN calendar cal ON cal.d >= ?1 AND cal.d < ?2
-       WHERE c.is_active = 1 AND c.slug IN (${slugs.map((_, i) => `?${i + 3}`).join(", ")})`,
-    )
-    .bind(from, to, ...slugs)
-    .all<{ slug: string; d: string; is_free: number }>();
-  for (const r of results) out.get(r.slug)?.set(r.d, r.is_free === 1);
+  const { types, free } = await freeByNight(db, from, to);
+  for (const t of types) {
+    const nights = out.get(t.slug);
+    if (nights) for (const [d, n] of free.get(t.id)!) nights.set(d, n > 0);
+  }
   return out;
 }
 
